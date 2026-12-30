@@ -17,7 +17,7 @@ Praat Nederlands met de gebruiker, in gewone taal zonder onnodige git-termen.
 Start `python3 -m http.server 8002` in deze map en open http://localhost:8002. Er is geen installatie of buildstap nodig.
 
 ## Bestanden
-- `index.html`: de hele pagina.
+- `index.html`: de hele pagina. Het scherm "Check" haalt de gegevens van één munt live in de browser op bij DexScreener, RugCheck (Solana) en GoPlus (de andere netwerken); dat gaat buiten `data.json` om.
 - `collect.mjs`: verzamelt de munten. GitHub draait dit ongeveer elk uur via `.github/workflows/radar.yml` (drie pogingen per uur; een poging stopt meteen als de cijfers recent zijn).
 - `data.json`: staat alleen op de branch `data` en wordt door GitHub bijgewerkt. De hook zet een kopie in deze map om lokaal te bekijken. Commit dit bestand nooit naar `main`.
 - `track.json`: staat ook alleen op de branch `data`. Hierin houdt `collect.mjs` bij wat de prijs deed na elke score. Commit dit bestand nooit naar `main`.
