@@ -191,6 +191,8 @@ async function days(c) {
   c.peak = Math.max(c.peakPool === c.pool && c.peak || 0, ...l.map(([, o, h, , cl]) => Math.min(h, 3 * Math.max(o, cl))));
   const today = Math.floor(NOW / DAY) * 86400, full = l.filter(x => x[0] < today && x[0] >= today - 7 * 86400 && x[0] * 1000 >= (c.start || 0));
   c.avg = full.length ? full.reduce((s, x) => s + x[5], 0) / full.length : null;
+  // Closing prices of the last week as [day, price], for the small price line.
+  c.wk = l.filter(x => x[0] >= today - 7 * 86400).map(x => [Math.round(x[0] / 86400), Number(x[4].toPrecision(4))]).reverse();
   c.peakPool = c.pool;
   c.dayAt = NOW;
 }
@@ -316,7 +318,7 @@ async function collect(ch) {
     if (reason(c, 'p')) continue;
     if (!late() && !c.info) await describe(c);
     c.kind = kindOf(c);
-    if (!late() && !reason(c) && !(NOW - c.dayAt < 20 * HOUR && c.peakPool === c.pool)) await days(c);
+    if (!late() && !reason(c) && !(NOW - c.dayAt < 20 * HOUR && c.peakPool === c.pool && c.wk)) await days(c);
   }  for (const c of good) {
     c.hist = (c.hist || []).filter(x => NOW - x[0] * MIN < 30 * HOUR);
     if (c.holdersAt === NOW) c.hist.push([Math.round(NOW / MIN), c.holders]);
@@ -360,11 +362,13 @@ for (const ch of Object.keys(live)) for (const k of ['m', 'p']) {
   }
   // Places moved since the previous run, and the time in the top 10 (6-hour list). A coin that changed list starts anew.
   const first = !chains[ch].before, was = new Map(list.map(c => [c.id, c.in === k ? c.rank : null]));
-  for (const c of list) { if (c.in !== k) c.since = null; c.rank = []; c.in = k; }
+  const moved = new Set(list.filter(c => c.in && c.in !== k));
+  for (const c of list) { if (c.in !== k) c.since = c.fresh = null; c.rank = []; c.in = k; }
   PERIODS.forEach((_, i) => [...list].sort((a, b) => b.score[i] - a.score[i] || b.vol[2] - a.vol[2]).forEach((c, n) => { c.rank[i] = n + 1; }));
   for (const c of list) {
     const r = was.get(c.id);
     c.mv = c.rank.map((n, i) => first ? 0 : !r || r[i] > 10 && n <= 10 ? null : r[i] - n);
+    if (!first && !moved.has(c) && c.rank[1] <= 10 && !(r?.[1] <= 10)) c.fresh = NOW;
     c.since = c.rank[1] <= 10 ? c.since || NOW : null;
   }
 }for (const c of Object.values(coins)) {
