@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" || exit 0 ; git pull --ff-only 2>&1 || echo \"LET OP: automatisch ophalen is mislukt. Los dit op voordat je iets wijzigt en vertel het de gebruiker.\" ; git fetch -q origin data && git show FETCH_HEAD:data.json > data.json ; E=$(git rev-parse --git-path info/exclude) ; grep -qx data.json \"$E\" 2>/dev/null || { mkdir -p \"$(dirname \"$E\")\" && echo data.json >> \"$E\"; }",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

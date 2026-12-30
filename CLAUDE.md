@@ -1,0 +1,23 @@
+# Altcoin Radar (meme tracker)
+
+Praat Nederlands met de gebruiker, in gewone taal zonder onnodige git-termen.
+
+## Ophalen en opslaan
+- Bij het openen van dit project haalt een hook vanzelf de nieuwste versie van GitHub. Is dat mislukt, los het dan eerst op en gooi nooit lokale wijzigingen weg zonder te vragen.
+- Zegt de gebruiker "klaar", doe dan dit:
+  1. Kijk na wat er is gewijzigd en of de tracker nog werkt. Is er iets kapot, meld dat en push niet.
+  2. Controleer dat er geen wachtwoorden of sleutels in staan: deze repository is openbaar.
+  3. Commit met een korte omschrijving.
+  4. Voer `git pull --rebase` uit en push naar `main`.
+  5. Vertel in een of twee zinnen wat er is opgeslagen.
+- Commit en push niet zonder "klaar" of een andere duidelijke vraag daarom.
+- Lukt pushen niet omdat er geen login is, help de gebruiker dan met inloggen bij GitHub. Vraag nooit om een wachtwoord of token in de chat.
+
+## Lokaal bekijken
+Start `python3 -m http.server 8002` in deze map en open http://localhost:8002. Er is geen installatie of buildstap nodig.
+
+## Bestanden
+- `index.html`: de hele pagina.
+- `collect.mjs`: verzamelt de munten. GitHub draait dit elk uur via `.github/workflows/radar.yml`.
+- `data.json`: staat alleen op de branch `data` en wordt door GitHub bijgewerkt. De hook zet een kopie in deze map om lokaal te bekijken. Commit dit bestand nooit naar `main`.
+- De pagina leest `data.json` uit de openbare repository. Maak de repository dus niet privé zonder dit aan te passen.
