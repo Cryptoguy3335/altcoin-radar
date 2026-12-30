@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Altcoin Radar</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0d0e12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Altcoin Radar">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d0e12;--card:#16181e;--lift:#1f222a;--line:#2c303a;--ink:#f4f4f6;--mute:#a6abb8;--sol:#a48bff;--rh:#c6f135;--vol:#6fb1ff;--hol:#ff9ec4;--the:#f3d36b;--ok:#7ddc8a;--warn:#ffb84d;--bad:#ff7b70;--c:var(--sol);--num:"Space Grotesk","Segoe UI",sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);color-scheme:dark;font:16px/1.5 Inter,"Segoe UI",sans-serif;overflow-x:clip}
+header,main{max-width:1240px;margin:auto;padding-inline:max(16px,3vw)}
+header{display:flex;align-items:center;gap:8px 28px;flex-wrap:wrap;padding-block:14px}
+h1,h2,h3{font:500 22px/1.15 var(--num);margin:0}h2{font-size:28px}h3{font-size:19px}
+h1{display:flex;align-items:center;gap:10px}h1 svg{width:30px;height:30px}
+p{margin:0}.s{color:var(--mute);font-size:14px}
+button{font:500 15px Inter,"Segoe UI",sans-serif;color:var(--ink);background:none;border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer}
+button:hover{border-color:var(--mute)}:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+nav{display:flex;gap:4px}nav button{border:0;color:var(--mute);display:flex;align-items:center;gap:8px;border-radius:0;border-bottom:3px solid transparent}
+nav button[aria-current=page]{color:var(--ink);border-color:var(--ink)}
+nav svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+main{padding-block:16px 48px}
+.note{margin-left:auto;font-size:13px;color:var(--mute)}
+.head{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:end;justify-content:space-between;margin-bottom:18px}
+.seg{display:flex;gap:6px}.seg button[aria-pressed=true]{background:var(--ink);color:#0d0e12;border-color:var(--ink)}
+#chain{display:none}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--mute);margin-bottom:14px}.key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.two{display:grid;gap:18px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.list{background:var(--card);border-radius:18px;overflow:hidden}
+.list>h3{background:var(--c);color:#0d0e12;padding:13px 18px;display:flex;justify-content:space-between;gap:12px;align-items:baseline}.list>h3 span{font:500 13px Inter,sans-serif}
+.sol{--c:var(--sol)}.rh{--c:var(--rh)}
+.coin{display:grid;grid-template-columns:26px 40px minmax(0,1fr) auto;gap:2px 12px;align-items:center;width:100%;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;padding:12px 18px;font-weight:400}
+.coin:hover{background:var(--lift)}
+.rank{font:500 16px var(--num);color:var(--mute)}
+.face{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:600 16px var(--num);color:#0d0e12;flex:none}
+.name{font-weight:600;font-size:16px;overflow-wrap:anywhere}.name small{font-weight:400;font-size:13px;color:var(--mute);margin-left:6px}
+.why{display:block;font-size:14px;color:var(--mute);line-height:1.4}
+.why b{color:var(--ink);font-weight:500}.rank small{display:block;font:500 13px Inter,sans-serif}
+.mets{grid-column:3/5;display:grid;grid-template-columns:1fr 1fr 1fr 1.5fr;gap:4px 10px;margin-top:9px;font-size:13px;color:var(--mute)}.mets b{display:block;font:500 16px/1.3 var(--num);white-space:nowrap}.mets b:not([class]){color:var(--ink)}
+.last{grid-column:3/5;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;font-size:13px;color:var(--mute);margin-top:7px}.none{padding:22px 18px}
+select{font:500 15px Inter,"Segoe UI",sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;margin-left:auto}
+.score{font:500 26px var(--num);text-align:right;line-height:1.1}
+.bar{grid-column:3/5;display:flex;gap:2px;height:7px;margin-top:7px;background:var(--line);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%}
+.sec::before,.chk::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-right:7px}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}.unk{color:var(--mute)}
+details{border-top:1px solid var(--line);padding:0 18px}summary{min-height:46px;display:flex;align-items:center;cursor:pointer;color:var(--mute);font-size:14px}summary::after{content:"+";margin-left:auto;font-size:20px}details[open] summary::after{content:"−"}
+.hid{padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+.card{background:var(--card);border-radius:18px;padding:20px}
+.theme{display:grid;grid-template-columns:170px minmax(0,1fr) 210px;gap:8px 24px;align-items:center;padding:16px 0;border-top:1px solid var(--line)}.theme:first-child{border:0}
+.heat{height:26px;background:var(--lift);border-radius:7px;overflow:hidden}.heat i{display:flex;align-items:center;justify-content:flex-end;height:100%;background:var(--the);color:#0d0e12;font:500 14px var(--num);padding-right:9px;border-radius:7px;font-style:normal}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{font-size:14px;padding:0 12px;border-color:var(--c)}
+.hero{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:14px 0 18px}.hero .face{width:60px;height:60px;font-size:24px}.hero .seg{margin-left:auto}
+.chain{color:var(--c);font-weight:500}
+.wide{display:grid;gap:18px;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}.stack{display:grid;gap:18px;align-content:start}
+.huge{font:500 64px/1 var(--num)}.huge small{font-size:20px;color:var(--mute)}
+svg.plot{display:block;width:100%;height:170px;margin-top:12px}svg text{fill:var(--mute);font:12px Inter,sans-serif}
+.sig{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:12px 0;border-top:1px solid var(--line)}.sig b{font:500 17px var(--num)}.sig .bar{grid-column:1/3}
+.chk{padding:10px 0;border-top:1px solid var(--line);font-size:15px}.chk span{color:var(--ink)}.chk small{display:block;color:var(--mute);font-size:13px;margin-left:15px}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 12px;margin-top:14px}.facts b:not([class]){color:var(--ink)}.facts b{display:block;font:500 19px var(--num)}.facts div{font-size:13px;color:var(--mute)}
+.empty{text-align:center;padding:60px 20px}.empty button{margin-top:16px}
+@media(max-width:900px){.two,.wide{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:720px){
+ header{padding-block:12px}main{padding-block:6px 96px}h2{font-size:23px}
+ .note{margin:0;width:100%}nav{position:fixed;inset:auto 0 0;background:#121419;border-top:1px solid var(--line);z-index:5;gap:0;padding-bottom:env(safe-area-inset-bottom,0px)}
+ nav button{flex:1;flex-direction:column;gap:2px;justify-content:center;min-height:60px;font-size:12px;border-bottom:0;border-top:3px solid transparent;padding:0}
+ .head .seg{width:100%}.head .seg button{flex:1;padding:0 6px}
+ #chain{display:flex}#chain [data-v=sol][aria-pressed=true]{background:var(--sol);border-color:var(--sol)}#chain [data-v=rh][aria-pressed=true]{background:var(--rh);border-color:var(--rh)}
+ .two[data-show=sol] .rh,.two[data-show=rh] .sol{display:none}
+ .mets,.last{grid-column:1/5}select{font-size:16px;width:150px;padding:0 8px}.head{gap:12px 8px}.head>div:first-child:has(+select){flex:1 1 0}.why{font-size:13px;letter-spacing:-.01em}.coin{padding:12px 14px;gap:2px 8px}.list>h3,details{padding-inline:14px}
+ .theme{grid-template-columns:minmax(0,1fr)}.hero .seg{margin-left:0;width:100%}.hero .seg button{flex:1}
+}
+a{color:var(--vol)}
+header{padding-top:max(14px,env(safe-area-inset-top,0px))}
+.face{position:relative;overflow:hidden}.face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+:root{--eth:#5cd6e0}.eth{--c:var(--eth)}
+@media(min-width:1101px){.two{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}header,main{max-width:1400px}.two .mets,.two .last{grid-column:1/5}.two .coin{padding:12px 14px;gap:2px 8px}.two .why{font-size:13px;letter-spacing:-.01em}}
+@media(max-width:720px){#chain [data-v=eth][aria-pressed=true]{background:var(--eth);border-color:var(--eth)}.two[data-show] .list{display:none}.two[data-show=sol] .sol,.two[data-show=rh] .rh,.two[data-show=eth] .eth{display:block}}
+.kind{display:flex;max-width:420px;margin-bottom:18px}.kind button{flex:1}
+#reload{margin-left:auto}
+.msg{background:#2d2413;color:var(--warn);border-radius:12px;padding:12px 16px;margin-bottom:14px;font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}.links a,.links button{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;font-size:15px;font-weight:500;color:var(--ink);text-decoration:none}
+footer{font-size:13px;color:var(--mute);margin-top:28px;border-top:1px solid var(--line);padding-top:14px}
+.load{height:104px;border-top:1px solid var(--line);animation:p 1.2s ease-in-out infinite alternate;background:var(--lift)}@keyframes p{to{opacity:.4}}
+@media(prefers-reduced-motion:reduce){.load{animation:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1><svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="#1f222a"/><path d="M15 15V1a14 14 0 0 1 12.100 7z" fill="#c6f135"/><circle cx="15" cy="15" r="8.500" fill="none" stroke="#a6abb8" stroke-opacity=".5"/><circle cx="9.500" cy="18" r="2.400" fill="#a48bff"/><circle cx="15" cy="15" r="1.600" fill="#f4f4f6"/></svg>Altcoin Radar</h1>
+  <nav aria-label="Screens" id="nav">
+    <button data-go="radar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.500"/><path d="M12 12l6-6"/></svg>Radar</button>
+    <button data-go="themes"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h11M4 18h6"/></svg>Themes</button>
+    <button data-go="saved"><svg viewBox="0 0 24 24"><path d="M12 4l2.500 5.100 5.600.8-4 4 .9 5.600-5-2.600-5 2.600.9-5.600-4-4 5.600-.8z"/></svg>Saved</button>
+  </nav>
+  <button id="reload">Refresh</button>
+</header>
+<main><div id="app"></div>
+<footer><p>Data: <a href="https://www.geckoterminal.com" target="_blank" rel="noopener">GeckoTerminal</a>, RugCheck and GoPlus, collected about once an hour. Coins come from the trending lists, plus a fixed set of established projects on Solana and Ethereum; stablecoins, coins of other networks and shares are left out where they can be recognised.</p><p style="margin-top:6px">Memes and projects are told apart by their labels and description, so a coin can end up in the wrong list.</p><p style="margin-top:6px">A high score means a coin is getting attention now. It does not predict the price, and passing the checks does not make a coin safe. Information only, not investment advice.</p></footer></main>
+<script>
+{
+const $=s=>document.querySelector(s),app=$('#app'),P=[1,6,24],NM={sol:'Solana',rh:'Robinhood Chain',eth:'Ethereum'},CH=Object.keys(NM),GT={sol:'solana',rh:'robinhood',eth:'eth'};
+const F=['#a48bff','#c6f135','#6fb1ff','#ff9ec4','#f3d36b','#7ddc8a','#ff9c6b'],H=36e5;
+const host=location.hostname,SRC=host.endsWith('.github.io')?`https://raw.githubusercontent.com/${host.slice(0,-10)}/${location.pathname.split('/')[1]}/data/data.json`:'data.json';
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('radar.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('radar.'+k,JSON.stringify(v))}catch{}}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const num=n=>Math.round(n).toLocaleString('en-US'),cl=x=>Math.max(0,Math.min(100,x));
+const usd=n=>n==null?'–':'$'+(n>=1e9?(n/1e9).toFixed(1)+'B':n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?Math.round(n/1e3)+'k':Math.round(n));
+const price=n=>'$'+Number(n).toLocaleString('en-US',{maximumSignificantDigits:4,maximumFractionDigits:14});
+const pct=n=>n==null?'–':Math.abs(n)<.05?'0.0%':(n>0?'+':n<0?'−':'')+(Math.abs(n)>=10?num(Math.abs(n)):Math.abs(n).toFixed(1))+'%',dir=n=>n>0?'ok':n<0?'bad':'unk';
+const clock=t=>{const d=new Date(t),o={timeZone:'Europe/Amsterdam'};return(Date.now()-t>20*H?d.toLocaleDateString('en-GB',{...o,day:'numeric',month:'short'})+', ':'')+d.toLocaleTimeString('en-GB',{...o,hour:'2-digit',minute:'2-digit'})};
+const span=h=>h<1?'under 1 hour':h<48?`${Math.floor(h)} hour${h<2?'':'s'}`:(h<17520?`${Math.floor(h/24)} days`:`${Math.floor(h/8766)} years`);
+const KN={m:'Memes',p:'Projects'};
+const AG=[['All ages',0,1e9],['Under 24 hours',0,24],['1 to 7 days',24,168],['Older than 7 days',168,1e9]];
+let D=null,err='',per=store.get('per',1),age=0,kind=store.get('kind','m'),show=store.get('show','sol'),saved=store.get('saved',[]);
+if(!(per in P))per=1;if(!NM[show])show='sol';if(!KN[kind])kind='m';if(!Array.isArray(saved))saved=[];
+const hrs=c=>c.start?(Date.now()-c.start)/H:null,ageT=c=>c.start?(c.over?'over ':'')+span(hrs(c)):'unknown';
+const now=c=>D.chains[c.ch]?.at===c.at&&!c.hide&&!!c.score;
+const all=()=>Object.values(D.coins),sc=c=>c.score?.[per]??-1,order=(a,b)=>sc(b)-sc(a)||b.vol[2]-a.vol[2];
+const fits=c=>!age||c.start&&hrs(c)>=AG[age][1]&&hrs(c)<AG[age][2];
+const rank=ch=>all().filter(c=>c.ch===ch&&c.kind===kind&&now(c)&&fits(c)).sort(order).slice(0,10);
+const checks=c=>{const s=c.sec||{},u='This could not be read';return[
+ s.mint===0?['ok','No new tokens can be created','The owner cannot increase the supply']:s.mint===1?[c.kind==='p'?'warn':'bad','New tokens can still be created',c.kind==='p'?'Can be normal for a project, but it can lower the value of each token':'This can make every token worth less']:['unk','Creating new tokens: unknown',u],
+ s.block===1?['bad',c.ch==='sol'?'Wallets can be frozen':'Selling can be blocked','You may not be able to sell']:s.pause===1?['warn','The owner can pause trading','Transfers can be stopped at any time']:s.block===0?['ok','Selling is not blocked','No block or freeze function was found']:['unk','Blocked selling: unknown',u],
+ s.lock==null?['unk','Locked liquidity: unknown',c.ch!=='sol'?'Often not readable on '+NM[c.ch]:u]:s.lock>=80?['ok',`${Math.round(s.lock)}% of the liquidity is locked`,'It cannot be taken out of this pool now']:['warn',`Only ${Math.round(s.lock)}% of the liquidity is locked`,'The rest can be removed at any time'],
+ s.top==null?['unk','Top 10 wallets: unknown',u]:s.top>30?['warn',`Top 10 wallets own ${Math.round(s.top)}%`,c.kind==='p'?'This can include the project’s own treasury':'A few wallets can move the price strongly']:['ok',`Top 10 wallets own ${Math.round(s.top)}%`,'Pools and locks are left out where known'],
+ s.creator==null?['unk','Creator’s share: unknown',u]:s.creator>=10?['warn',`The creator owns ${Math.round(s.creator)}%`,'A sale by the creator would hit the price']:['ok',`The creator owns ${s.creator<.1?'almost nothing':s.creator.toFixed(1)+'%'}`,'Tokens moved to other wallets are not counted'],
+ c.liq<75e3?['warn',`${usd(c.liq)} of liquidity`,'Even small sales move the price']:['ok',`${usd(c.liq)} of liquidity`,'Enough for small trades']]};
+const sec=c=>{const k=checks(c),w=k.filter(x=>x[0]==='warn'||x[0]==='bad'),u=k.filter(x=>x[0]==='unk').length;return w.length?['warn',w.length===1?w[0][1]:`${w.length} security warnings`]:u?['unk',`${6-u} of 6 checks passed, ${u} unknown`]:['ok','All 6 security checks passed']};
+const W=[40,35,25],COL=['--vol','--hol','--the'];
+// Points per part; without holder history the other parts are scaled up, as in the score itself.
+const pts=c=>{const p=c.parts?.[per]||[null,null,null],w=p.reduce((s,x,i)=>x==null?s:s+W[i],0)||1;return p.map((x,i)=>x==null?null:x*W[i]/w)};
+const bar=c=>`<span class="bar">${pts(c).map((x,i)=>x==null?'':`<i style="width:${x}%;background:var(${COL[i]})"></i>`).join('')}</span>`;
+const face=c=>`<span class="face" style="background:${F[[...c.address].reduce((s,x)=>s+x.charCodeAt(0),0)%7]}" aria-hidden="true">${esc([...c.t][0])}${c.img?`<img src="${esc(c.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</span>`;
+const move=c=>{const m=c.mv?.[per];return age||!c.mv?'':m===null?'<small class="ok">New</small>':m?`<small class="${dir(m)}">${m>0?'▲':'▼'}${Math.abs(m)}</small>`:''};
+const cap=c=>c.mc?usd(c.mc)+' cap':usd(c.fdv)+' FDV';
+const row=(c,i,own)=>{const on=now(c),[k,t]=on?sec(c):c.hide?['bad',esc(c.hide)]:['unk',`Not trending now · last read ${clock(c.at)}`];
+ return `<button class="coin" data-go="coin-${esc(c.id)}"><span class="rank">${i+1}${own?'':move(c)}</span>${face(c)}<span><span class="name">${esc(c.name)}</span><span class="why">${esc(c.t)} · <b>${ageT(c)}${c.start?' old':' age'}</b> · ${cap(c)}</span></span><span class="score">${on?sc(c):'–'}</span>${on?bar(c):''}<span class="mets"><span>Price<b class="${dir(c.pc[per])}">${pct(c.pc[per])}</b></span><span>Holders<b>${pct(c.g?.[per])}</b></span><span>Volume<b>${c.vx?.[per]==null?'–':(c.vx[per]>=10?num(c.vx[per]):c.vx[per].toFixed(1))+'×'}</b></span><span>Buyers / sellers<b>${num(c.by[per])} / ${num(c.se[per])}</b></span></span><span class="last"><span class="sec ${k}">${t}</span><span>${own?(c.kind==='p'?'Project':'Meme')+' · '+NM[c.ch]:esc(c.th)}</span></span></button>`};
+const time=()=>`<div class="seg" role="group" aria-label="Period">${P.map((h,i)=>`<button data-per="${i}" aria-pressed="${i===per}">${h} hour${h>1?'s':''}</button>`).join('')}</div>`;
+const kinds=()=>`<div class="seg kind" role="group" aria-label="Memes or projects">${['m','p'].map(k=>`<button data-kind="${k}" aria-pressed="${k===kind}">${KN[k]}</button>`).join('')}</div>`;
+const ages=()=>`<select id="age" aria-label="Coin age">${AG.map((a,i)=>`<option value="${i}"${i===age?' selected':''}>${a[0]}</option>`).join('')}</select>`;
+const key='<div class="key"><span><i style="background:var(--vol)"></i>Volume, up to 40 points</span><span><i style="background:var(--hol)"></i>Holder growth, up to 35</span><span><i style="background:var(--the)"></i>Theme, up to 25</span></div>';
+const note=()=>{let m='';if(err)m+=`<div class="msg" role="status">${esc(err)}</div>`;if(!D)return m;
+ if(Date.now()-D.updated>3*H)m+=`<div class="msg" role="status">The last update was at ${clock(D.updated)}. New figures are later than expected.</div>`;
+ const l=all().filter(c=>now(c)&&c.kind===kind);if(l.length&&l.every(c=>c.g[per]==null))m+=`<div class="msg" role="status">Holder growth over ${P[per]} hour${per?'s':''} is not known yet. It appears after about ${P[per]} hour${per?'s':''} of collecting. Until then the score uses volume and theme only.</div>`;return m};
+const V={
+radar(){return `${kinds()}<div class="head"><div><h2>Trending now</h2><p class="s">Updated ${clock(D.updated)}</p></div>${ages()}${time()}<div class="seg" id="chain" role="group" aria-label="Chain">${CH.map(k=>`<button data-v="${k}" aria-pressed="${k===show}">${NM[k].split(' ')[0]}</button>`).join('')}</div></div>${note()}${key}
+<div class="two" data-show="${show}">${CH.map(ch=>{const l=rank(ch),h=D.hidden?.[ch]?.[kind]||[],at=D.chains[ch]?.at;return `<section class="list ${ch}"><h3>${NM[ch]}<span>${at&&D.updated-at>H/2?'From '+clock(at):l.length===10?'Top 10':l.length+(l.length===1?' coin':' coins')}</span></h3>${l.map((c,i)=>row(c,i)).join('')||`<p class="s none">${at?`No ${age?(kind==='p'?'projects':'memes')+' of this age':kind==='p'?'projects':'memes'} pass the filter right now.`:'Not collected yet.'}</p>`}${h.length?`<details><summary>${h.length} busy ${kind==='p'?'project':'coin'}${h.length>1?'s':''} hidden by the security filter</summary>${h.map(x=>`<div class="hid"><b>${esc(x.t)}</b> <span class="bad">${esc(x.why)}</span></div>`).join('')}</details>`:''}</section>`}).join('')}</div>`},
+themes(){const l=Object.entries(D.themes[kind]||{}).filter(([t])=>all().some(c=>now(c)&&c.kind===kind&&c.th===t)).sort((a,b)=>(a[0]==='Other')-(b[0]==='Other')||b[1][per]-a[1][per]);return `${kinds()}<div class="head"><div><h2>Which themes are heating up</h2><p class="s">How strongly volume and holders grow in each theme, from 0 to 100</p></div>${time()}</div>${note()}<div class="card">${l.map(([t,h])=>{const m=all().filter(c=>now(c)&&c.kind===kind&&c.th===t).sort(order);return `<div class="theme"><div><h3>${esc(t)}</h3><p class="s">${m.length} ${kind==='p'?'project':'coin'}${m.length===1?'':'s'} followed</p></div><div class="heat"><i style="width:${Math.max(7,h[per])}%">${h[per]}</i></div><div class="chips">${m.slice(0,2).map(c=>`<button class="${c.ch}" data-go="coin-${esc(c.id)}">${esc(c.t)}</button>`).join('')}</div></div>`}).join('')}</div><p class="s" style="margin-top:12px">Themes are recognised from each coin’s name, labels and description, so some coins end up in “Other”.</p>`},
+saved(){const l=all().filter(c=>saved.includes(c.id)).sort((a,b)=>now(b)-now(a)||order(a,b)),gone=saved.filter(i=>!D.coins[i]).length;return `<div class="head"><div><h2>Saved coins</h2><p class="s">Saved on this device only</p></div>${time()}</div>${l.length?key+`<div class="list">${l.map((c,i)=>row(c,i,1)).join('')}</div>`:gone?'':'<div class="card empty"><h3>No saved coins yet</h3><p class="s">Open a coin and tap Save to follow it here.</p><button data-go="radar">Open the radar</button></div>'}${gone?`<p class="s" style="margin-top:12px">${gone} saved coin${gone>1?'s have':' has'} not been trending for 3 days, so there are no figures. <button data-clean="1">Remove</button></p>`:''}`},
+coin(c){const p=c.parts?.[per]||[null,null,null],on=saved.includes(c.id),live=now(c),q=P[per]+' hour'+(per?'s':''),sg=(t,why,x,i)=>`<div class="sig"><span>${t}</span><b class="${x==null?'unk':''}">${x==null?'Not yet':Math.round(x*W[i]/100)+' of '+W[i]}</b><span class="s">${why}</span><span class="bar"><i style="width:${x||0}%;background:var(${COL[i]})"></i></span></div>`;
+const b=c.by[per],s=c.se[per],sh=b+s?Math.round(b/(b+s)*100):0,val=c.mc||c.fdv,lm=val?c.liq/val*100:null,vt=c.vol[2]/Math.max(1,c.by[2]+c.se[2]),r=(t,v,w,k='')=>`<div class="sig"><span>${t}</span><b class="${k}">${v}</b><span class="s">${w}</span></div>`,m=c.mv?.[per];
+return `<div class="${c.ch}"><button data-go="radar">← Radar</button><div class="hero">${face(c)}<div><h2>${esc(c.name)}</h2><p class="s">${esc(c.t)} · <span class="chain">${NM[c.ch]}</span> · ${c.kind==='p'?'Project':'Meme'} · ${esc(c.th)} · ${ageT(c)}${c.start?' old':' age'}</p></div><div class="seg"><button data-save="${esc(c.id)}" aria-pressed="${on}">${on?'Saved':'Save'}</button></div></div>
+<div class="links"><a href="https://www.geckoterminal.com/${GT[c.ch]}/pools/${encodeURIComponent(c.pool)}" target="_blank" rel="noopener">Price chart</a>${c.x?`<a href="https://x.com/${esc(c.x)}" target="_blank" rel="noopener">X</a>`:''}${c.tg?`<a href="https://t.me/${esc(c.tg)}" target="_blank" rel="noopener">Telegram</a>`:''}<button data-copy="${esc(c.address)}">Copy address</button></div>
+${live?'':`<div class="msg">${c.hide?`Kept out of the list: ${esc(c.hide)}. `:'This coin is not trending now. '}Some figures below are from an earlier update.</div>`}
+<div class="wide"><div class="stack"><div class="card"><div class="head" style="margin:0"><div><p class="s">Trend score, last ${q}</p><div class="huge">${live?sc(c):'–'}<small> of 100</small></div></div>${time()}</div><p class="s" style="margin-top:14px">6-hour score over the last day</p><svg class="plot" id="plot" role="img" aria-label="6-hour score over the last day"></svg></div>
+<div class="card"><h3>Why it is on the radar</h3><div style="margin-top:10px">${sg('Volume',c.vx?.[per]==null?'Too new to compare':`${c.vx[per].toFixed(1)}× its normal level${vt>5000?'. Halved, because few wallets make this volume':''}`,p[0],0)}${sg('Holder growth',c.g?.[per]==null?`Needs about ${q} of saved counts${c.holders?`, now ${num(c.holders)} holders`:''}`:`${pct(c.g[per])} in ${q}, now ${num(c.holders)} holders`,p[1],1)}${sg('Theme',`${esc(c.th)} scores ${p[2]??'–'} of 100`,p[2],2)}</div>${p.includes(null)?'<p class="s">A missing part is left out and the other parts count for more.</p>':''}</div></div>
+<div class="stack"><div class="card"><h3>Security checks</h3><div style="margin-top:10px">${checks(c).map(([k,t,w])=>`<div class="chk ${k}"><span>${t}</span><small>${w}</small></div>`).join('')}</div><p class="s" style="margin-top:8px">Passing every check does not make a coin safe.</p></div>
+<div class="card"><h3>Key figures</h3><div class="facts"><div>Price<b>${price(c.price)}</b></div><div>Change, ${P[per]}h<b class="${dir(c.pc[per])}">${pct(c.pc[per])}</b></div><div>${c.mc?'Market cap':'Value of all tokens (FDV)'}<b>${usd(val)}</b></div><div>24h volume<b>${usd(c.vol[2])}</b></div><div>Liquidity<b>${usd(c.liq)}</b></div><div>Trading for<b>${ageT(c)}</b></div></div></div>
+<div class="card"><h3>Trading behind the score</h3><div style="margin-top:10px"><div class="sig"><span>Buyers and sellers</span><b>${num(b)} / ${num(s)}</b><span class="s">${b+s?sh+'% of these were buyers':'No trades'}, last ${q}</span><span class="bar"><i style="width:${sh}%;background:var(--ok)"></i>${b+s?'<i style="flex:1;background:var(--bad)"></i>':''}</span></div>${lm==null?'':r('Liquidity compared with market value',lm.toFixed(1)+'%',lm<5?'Low: larger sales would push the price down hard':'Larger is better for selling',lm<5?'warn':'')}${r('Volume per wallet, 24 hours','$'+num(vt),vt>5000?'High: a few wallets may be trading back and forth':'No sign of a few wallets making most of it',vt>5000?'warn':'')}${c.drop==null?r('Below its highest price','–','Not known yet','unk'):r('Below its highest price',c.drop+'%',c.drop>=40?'It has fallen a lot from its peak':c.drop<=10?'Close to its peak':'Some way below its peak',c.drop>=40?'warn':'')}${live&&c.since?r('Time in the top 10',D.updated-c.since<H/2?'Just in':span((D.updated-c.since)/H),m===null?'New in the top 10':m?`${m>0?'Up':'Down'} ${Math.abs(m)} place${Math.abs(m)>1?'s':''} since the last update`:'Based on the 6-hour list'):''}</div><p class="s" style="margin-top:8px">For information. Only very high volume per wallet lowers the score.</p></div></div></div></div>`}};
+function plot(c){const e=$('#plot');if(!e)return;const l=(c.line||[]).map(x=>[x[0]*6e4,x[1]]),Wd=e.clientWidth,Ht=170;
+if(l.length<2){e.innerHTML=`<text x="0" y="60">The line starts after the next update.</text>`;return}
+const a=l[0][0],z=l.at(-1)[0],X=t=>30+(Wd-42)*(t-a)/(z-a||1),Y=v=>12+(Ht-40)*(1-v/100),d=l.map(([t,v])=>X(t).toFixed(1)+' '+Y(v).toFixed(1)).join('L');
+e.innerHTML=[0,50,100].map(v=>`<line x1="30" x2="${Wd-12}" y1="${Y(v)}" y2="${Y(v)}" stroke="#2c303a"/><text x="22" y="${Y(v)+4}" text-anchor="end">${v}</text>`).join('')+`<path d="M${d}L${X(z)} ${Y(0)}L30 ${Y(0)}z" fill="var(--c)" opacity=".14"/><path d="M${d}" fill="none" stroke="var(--c)" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${X(z)}" cy="${Y(l.at(-1)[1])}" r="5" fill="var(--c)"/><text x="30" y="${Ht-6}">${clock(a)}</text><text x="${Wd-12}" y="${Ht-6}" text-anchor="end">${clock(z)}</text>`}
+function draw(top){let h=location.hash.slice(1)||'radar';try{h=decodeURIComponent(h)}catch{}
+if(!D){app.innerHTML=`<div class="head"><div><h2>Trending now</h2><p class="s">${err?'No figures yet':'Loading the latest figures'}</p></div></div>${err?note():`<div class="list">${'<div class="load"></div>'.repeat(5)}</div>`}`;return}
+const c=h.startsWith('coin-')?D.coins[h.slice(5)]:null,v=c?'coin':['radar','themes','saved'].includes(h)?h:'radar',open=[...document.querySelectorAll('.list details')].map(d=>d.open);
+app.innerHTML=v==='saved'?(note()+V.saved()):V[v](c);if(!top)document.querySelectorAll('.list details').forEach((d,i)=>{d.open=!!open[i]});
+for(const b of $('#nav').children)b.dataset.go===(c?'radar':v)?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');if(c)plot(c);if(top)scrollTo(0,0)}
+let busy=0;
+async function load(){if(busy)return;busy=1;$('#reload').disabled=true;let bad;
+for(let i=0;i<3;i++)try{if(i)await new Promise(r=>setTimeout(r,1500*i));const r=await fetch(SRC,{cache:'no-cache',signal:AbortSignal.timeout(20000)});if(!r.ok)throw Error(r.status);const d=await r.json();if(!d.coins||!d.chains||!d.updated)throw Error('data');if(!D||d.updated>=D.updated){D=d;store.set('data',d)}bad=null;break}catch(e){bad=e}
+if(bad&&!D){D=store.get('data',null)}err=!bad?'':D?'The latest figures could not be loaded. These are the last ones this device received.':bad.message==='404'?'There are no figures yet. They appear when the first hourly run on GitHub has finished.':'The figures could not be loaded. Check your connection and tap Refresh.';
+busy=0;$('#reload').disabled=false;draw()}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(b.id==='reload')load();
+ else if(d.go){if(location.hash==='#'+d.go)draw(1);else location.hash=d.go}
+ else if(d.per){per=+d.per;store.set('per',per);draw()}else if(d.kind){kind=d.kind;store.set('kind',kind);draw()}else if(d.v){show=d.v;store.set('show',show);draw()}
+ else if(d.save){saved=saved.includes(d.save)?saved.filter(x=>x!==d.save):[...saved,d.save];store.set('saved',saved);draw()}
+ else if(d.clean){saved=saved.filter(i=>D.coins[i]);store.set('saved',saved);draw()}
+ else if(d.copy)navigator.clipboard.writeText(d.copy).then(()=>{b.textContent='Copied'},()=>{b.textContent=d.copy})});
+document.addEventListener('change',e=>{if(e.target.id==='age'){age=+e.target.value;draw();$('#age').focus()}});
+addEventListener('hashchange',()=>draw(1));let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{const c=D&&D.coins[location.hash.slice(6)];if(c)plot(c)},120)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});setInterval(()=>document.hidden||load(),300000);
+draw();load();
+}
+</script>
+</body>
+</html>
