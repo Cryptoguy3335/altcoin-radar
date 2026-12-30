@@ -2,7 +2,7 @@
 // GitHub runs this every hour. Holder growth comes from the counts saved by earlier runs.
 import { readFile, writeFile } from 'node:fs/promises';
 
-const FILE = 'data.json', NOW = Date.now(), MIN = 6e4, HOUR = 36e5, DAY = 864e5, BUDGET = 26 * MIN;
+const FILE = 'data.json', TRACK = 'track.json', NOW = Date.now(), MIN = 6e4, HOUR = 36e5, DAY = 864e5, BUDGET = 26 * MIN;
 const NET = { sol: 'solana', rh: 'robinhood', eth: 'eth' }, EVM = { rh: 4663, eth: 1 }, PERIODS = [1, 6, 24], KEYS = ['h1', 'h6', 'h24'];
 const GT = 'https://api.geckoterminal.com/api/v2/networks/';
 const LIMIT = { liq: 25e3, creator: 50, top: 80, wallets: 50, coins: 32 };
@@ -302,6 +302,13 @@ function total(parts) {
   return Math.round(l.reduce((s, x) => s + x[0] * x[1], 0) / w);
 }
 
+// Changes worth a message, kept for two days. The same kind of change counts once a day per coin.
+const alerts = (old.alerts || []).filter(a => NOW - a.at < 2 * DAY);
+function alert(c, type, what) {
+  if (!alerts.some(a => a.id === c.id && a.type === type && NOW - a.at < DAY)) alerts.push({ at: NOW, id: c.id, t: c.t, ch: c.ch, k: c.kind, type, what });
+}
+const HOT = 60, cash = n => '$' + Math.round(n).toLocaleString('en-US');
+
 const live = {};
 async function collect(ch) {
   const found = await find(ch);
@@ -328,13 +335,19 @@ async function collect(ch) {
     c.vx = PERIODS.map((_, i) => speed(c, i));
     c.g = PERIODS.map(h => growth(c, h));
     c.th = theme(c);
+    const was = coins[c.id];
+    if (was && !was.hide && was.pool === c.pool && NOW - was.at < 6 * HOUR && c.liq < was.liq * .6) alert(c, 'liq', `Liquidity fell from ${cash(was.liq)} to ${cash(c.liq)}`);
+    if (was && c.pc[1] <= -25) alert(c, 'drop', `Price fell ${Math.round(-c.pc[1])}% in 6 hours`);
     coins[c.id] = c;
   }
   live[ch] = good.filter(c => !reason(c));
   hidden[ch] = {};
   for (const k of ['m', 'p']) hidden[ch][k] = [...bad.filter(c => c.vol[2] >= 5e4), ...good.filter(c => reason(c))].filter(c => c.kind === k && (c.info || reason(c, 'p'))).sort((a, b) => b.vol[2] - a.vol[2]).slice(0, 8).map(c => ({ t: c.t, why: reason(c) }));
   // A coin that is out of the list keeps its old figures, but no longer counts as current.
-  for (const c of [...bad, ...good.filter(c => reason(c))]) if (coins[c.id]) coins[c.id] = { ...coins[c.id], at: NOW, hide: reason(c) };
+  for (const c of [...bad, ...good.filter(c => reason(c))]) if (coins[c.id]) {
+    if (!coins[c.id].hide) alert(c, 'out', reason(c));
+    coins[c.id] = { ...coins[c.id], at: NOW, hide: reason(c) };
+  }
   for (const c of live[ch]) delete c.hide;
   chains[ch] = { at: NOW, before: chains[ch]?.at || null };
 }
@@ -357,7 +370,9 @@ for (const ch of Object.keys(live)) for (const k of ['m', 'p']) {
   for (const c of list) {
     const v = volumePoints(c), h = holderPoints(c);
     c.parts = PERIODS.map((_, i) => [v[i], h[i], themes[k][c.th][i]].map(x => x == null ? null : Math.round(x)));
+    const before = c.score?.[1];
     c.score = c.parts.map(total);
+    c.rose = before != null && before < HOT && c.score[1] >= HOT;
     c.line = [...(c.line || []).filter(x => NOW - x[0] * MIN < 25 * HOUR), [Math.round(NOW / MIN), c.score[1]]];
   }
   // Places moved since the previous run, and the time in the top 10 (6-hour list). A coin that changed list starts anew.
@@ -370,12 +385,47 @@ for (const ch of Object.keys(live)) for (const k of ['m', 'p']) {
     c.mv = c.rank.map((n, i) => first ? 0 : !r || r[i] > 10 && n <= 10 ? null : r[i] - n);
     if (!first && !moved.has(c) && c.rank[1] <= 10 && !(r?.[1] <= 10)) c.fresh = NOW;
     c.since = c.rank[1] <= 10 ? c.since || NOW : null;
+    if (c.rose && c.rank[1] <= 10) alert(c, 'hot', `Score rose to ${c.score[1]}`);
+    delete c.rose;
   }
 }for (const c of Object.values(coins)) {
   if (NOW - c.seen > 3 * DAY) delete coins[c.id];
   else if (c.at !== NOW && live[c.ch]) c.rank = null, c.since = null;
 }
 
-await writeFile(FILE, JSON.stringify({ v: 2, updated: NOW, chains, themes, hidden, stats, coins }) + '\n');
+// Did the score say anything? Every coin is noted at most once a day per level (hot, rising, calm), with its price at that moment.
+// The price is read again after 24 hours and 7 days, also when the coin is gone from the lists, so losers count too.
+let track = { v: 1, since: NOW, list: [] };
+try { track = JSON.parse(await readFile(TRACK, 'utf8')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+const LATER = { d1: [DAY, 6 * HOUR], d7: [7 * DAY, DAY] };
+const due = (x, k) => !(k in x) && NOW - x.at >= LATER[k][0];
+for (const x of track.list) for (const k in LATER) if (due(x, k) && NOW - x.at > LATER[k][0] + LATER[k][1]) x[k] = null;
+for (const ch of Object.keys(NET)) {
+  const open = track.list.filter(x => x.id.startsWith(ch + '-') && Object.keys(LATER).some(k => due(x, k))), list = [...new Set(open.map(x => x.pool))];
+  for (let i = 0; i < list.length; i += 30) {
+    const r = await attempt(ch + ' results', () => json(`${GT}${NET[ch]}/pools/multi/${list.slice(i, i + 30).join(',')}`));
+    for (const p of (r?.data || []).map(p => readPool(ch, p))) for (const x of open) {
+      if (!p?.price || x.pool !== p.pool || x.id !== ch + '-' + p.address) continue;
+      // With almost no liquidity left the price is only on paper: that counts as a full loss.
+      for (const k in LATER) if (due(x, k)) x[k] = p.liq < 1000 ? -100 : round((p.price / x.p - 1) * 100);
+    }
+  }
+}
+const level = s => s >= HOT ? 'hot' : s >= 40 ? 'rising' : 'calm';
+for (const c of Object.values(live).flat()) {
+  const l = level(c.score[1]);
+  if (!track.list.some(x => x.id === c.id && x.l === l && NOW - x.at < DAY)) track.list.push({ id: c.id, pool: c.pool, t: c.t, k: c.kind, at: NOW, l, s: c.score[1], p: c.price, pc: c.pc[2] });
+}
+track.list = track.list.filter(x => NOW - x.at < 60 * DAY);
+const middle = l => { l.sort((a, b) => a - b); const n = l.length; return n ? round((l[(n - 1) >> 1] + l[n >> 1]) / 2) : null; };
+const results = { since: track.since, levels: {}, hot: track.list.filter(x => x.l === 'hot').slice(-15).reverse().map(({ pool, l, p, ...x }) => x) };
+for (const l of ['hot', 'rising', 'calm']) {
+  const own = track.list.filter(x => x.l === l);
+  results.levels[l] = { before: middle(own.map(x => x.pc).filter(x => x != null)) };
+  for (const k in LATER) { const v = own.map(x => x[k]).filter(x => x != null); results.levels[l][k] = { n: v.length, mid: middle(v), up: v.length ? Math.round(v.filter(x => x > 0).length / v.length * 100) : null, gone: own.filter(x => x[k] === null).length }; }
+}
+
+await writeFile(TRACK, JSON.stringify(track) + '\n');
+await writeFile(FILE, JSON.stringify({ v: 2, updated: NOW, chains, themes, hidden, stats, alerts, results, coins }) + '\n');
 for (const ch of Object.keys(live)) for (const k of ['m', 'p']) console.log(ch, k === 'm' ? 'memes' : 'projects', live[ch].filter(c => c.kind === k).length, 'top:', live[ch].filter(c => c.kind === k && c.rank[1] <= 10).sort((a, b) => a.rank[1] - b.rank[1]).map(c => c.t + ' ' + c.score[1]).join(', '));
 console.log('Requests', JSON.stringify(stats), 'in', Math.round((Date.now() - NOW) / 1000), 's');

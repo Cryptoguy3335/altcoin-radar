@@ -1,7 +1,8 @@
 name: Radar
 on:
   schedule:
-    - cron: '23 * * * *'
+    # Several tries per hour, because GitHub skips or delays some. A try stops at once when the figures are recent.
+    - cron: '7,27,47 * * * *'
   workflow_dispatch:
 permissions:
   contents: write
@@ -20,16 +21,28 @@ jobs:
           if [ "$found" = 0 ]; then
             git fetch --depth 1 origin data
             git show FETCH_HEAD:data.json > data.json
+            if git cat-file -e FETCH_HEAD:track.json 2> /dev/null; then git show FETCH_HEAD:track.json > track.json; fi
           elif [ "$found" != 2 ]; then
             exit 1
           fi
-      - run: node collect.mjs
+      - name: Check if a new round is due
+        id: due
+        run: |
+          go=yes
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ -f data.json ]; then
+            age=$(( $(date +%s) - $(jq '.updated / 1000 | floor' data.json) ))
+            if [ "$age" -lt 3000 ]; then go=no; fi
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+      - if: steps.due.outputs.go == 'yes'
+        run: node collect.mjs
       - name: Save the new figures
+        if: steps.due.outputs.go == 'yes'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout --orphan figures
           git rm -rfq --cached .
-          git add -f data.json
+          git add -f data.json track.json
           git commit -qm "Update figures"
           git push --force origin figures:data
