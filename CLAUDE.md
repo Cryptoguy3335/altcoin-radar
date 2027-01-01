@@ -23,3 +23,4 @@ Start `python3 -m http.server 8002` in deze map en open http://localhost:8002. E
 - `data.json`: staat alleen op de branch `data` en wordt door GitHub bijgewerkt. De hook zet een kopie in deze map om lokaal te bekijken. Commit dit bestand nooit naar `main`.
 - `track.json`: staat ook alleen op de branch `data`. Hierin houdt `collect.mjs` bij wat de prijs deed na elke score. Commit dit bestand nooit naar `main`.
 - De pagina leest `data.json` uit de openbare repository. Maak de repository dus niet privé zonder dit aan te passen.
+- `finder/`: de privépagina Altcoin finder, op https://cryptoguy3335.github.io/altcoin-radar/finder/. `data.bin` is versleuteld en alleen te openen met de privélink van de gebruiker. Pas hier niets met de hand aan: alles komt uit de privérepository `pack-alerts` (`zoeker/github.mjs`). Zet de sleutel of de privélink nooit in deze repository, ook niet in een commit.
