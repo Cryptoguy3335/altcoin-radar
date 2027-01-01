@@ -1,14 +1,20 @@
 name: Radar
 on:
   schedule:
-    # Several tries per hour, because GitHub skips or delays some. A try stops at once when the figures are recent.
+    # Only a spare: GitHub skips most of these. Normally each round starts the next one (job "next").
+    # A try stops at once when the figures are recent.
     - cron: '7,27,47 * * * *'
   workflow_dispatch:
-permissions:
-  contents: write
-concurrency: radar
+permissions: {}
 jobs:
   collect:
+    # Per job, so a run that is waiting for the next round does not hold up a manual start.
+    concurrency: radar
+    permissions:
+      contents: write
+    outputs:
+      go: ${{ steps.due.outputs.go }}
+      ended: ${{ steps.end.outputs.at }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -46,3 +52,38 @@ jobs:
           git add -f data.json track.json
           git commit -qm "Update figures"
           git push --force origin figures:data
+      - name: Note the end of this round
+        if: ${{ !cancelled() }}
+        id: end
+        run: echo "at=$(date +%s)" >> "$GITHUB_OUTPUT"
+
+  # Starts the next round. The environment "pauze" has a wait timer (Settings, Environments), which costs no computer time.
+  next:
+    needs: collect
+    if: ${{ !cancelled() && (needs.collect.result == 'failure' || needs.collect.outputs.go == 'yes') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: pauze
+    permissions:
+      actions: write
+    steps:
+      - name: Start the next round
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ENDED: ${{ needs.collect.outputs.ended }}
+        run: |
+          # Without a wait timer the rounds would follow each other non-stop.
+          if [ $(( $(date +%s) - ${ENDED:-0} )) -lt 1200 ]; then
+            echo "::warning::No wait timer on the environment pauze, so the next round is not started."
+            exit 0
+          fi
+          # A newer run that is still busy or waiting starts the next round itself. A spare try is gone within a minute.
+          for try in 1 2 3 4; do
+            newer=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/radar.yml/runs?per_page=30" --jq "[.workflow_runs[] | select(.run_number > $GITHUB_RUN_NUMBER and .status != \"completed\")] | length")
+            if [ "$newer" = 0 ]; then
+              gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/radar.yml/dispatches" -f ref=main
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "A newer run takes over."
