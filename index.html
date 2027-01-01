@@ -94,10 +94,13 @@ footer button{text-decoration:underline;text-underline-offset:3px;min-height:44p
 .ver{border-radius:12px;padding:14px 16px;margin-top:20px;background:var(--lift)}.ver b{display:block;font:600 20px var(--num)}.ver.bad{background:#35191a}.ver.warn{background:#2d2413}.ver span{color:var(--ink);font-size:15px}
 @media(max-width:480px){.nets{flex:1;justify-content:space-between;gap:8px!important}}@media(max-width:360px){.kind{gap:14px!important}.kind button{font-size:23px!important}#f{font-size:15px!important}.nets{font-size:14px}}@media(max-width:400px){nav{gap:12px}nav button{font-size:15px}h1 button{font-size:17px;text-align:left}}
 @media(max-width:560px){.page{padding-inline:16px}.kind button{font-size:27px}.tabs{gap:18px}.row,.hd{grid-template-columns:16px 40px minmax(0,1fr) auto 46px;gap:0 10px}.row .face{width:40px;height:40px}.more{padding-left:0}.name{font-size:16px;gap:6px}.chg{font-size:16px}.row .sub{letter-spacing:-.01em}.cp{top:44px;right:44px}.sub .v{display:block}.sub .v i{display:none}.filters{grid-template-columns:repeat(2,minmax(0,1fr))}.big{font-size:34px}}
+#newV{position:sticky;top:max(8px,env(safe-area-inset-top));z-index:5}#newV button{width:100%;min-height:44px;margin:4px 0 8px;border-radius:10px;background:var(--rh);color:#0d0e12;font-weight:600}
+.fbc{display:block;width:100%;margin:12px 0 4px}.fbc text{font:13px Inter,sans-serif;fill:var(--mute)}.fbc.s text{font-size:12px}.fbc .p2{font-size:11.5px}.fbc .vb{opacity:.2}.fbc .vb.t{opacity:.5}
 </style>
 </head>
 <body><div class="page">
 <header><h1><button data-go="radar">Altcoin Radar</button></h1><nav aria-label="Screens"><button data-go="check">Check</button><button data-go="themes">Themes</button><button data-go="saved">Saved</button></nav></header>
+<div id="newV" role="status"></div>
 <main id="app"></main>
 <footer id="foot"></footer>
 </div>
@@ -202,6 +205,60 @@ const kinds=(more='')=>`<div class="kind" role="group" aria-label="Memes or proj
 const periods=()=>`<div class="tabs" role="group" aria-label="Period">${PN.map((n,i)=>`<button data-per="${i}" aria-pressed="${i===per}">${n}</button>`).join('')}</div>`;
 const pick=(id,name,l,v)=>`<label>${name}<select id="${id}">${l.map((x,i)=>`<option value="${i}"${i===v?' selected':''}>${Array.isArray(x)?x[0]:x}</option>`).join('')}</select></label>`;
 const note=()=>(err?`<p class="msg" role="status">${esc(err)}</p>`:'')+(D&&Date.now()-D.updated>3*H?`<p class="msg" role="status">The last update was at ${clock(D.updated)}. New figures are later than expected.</p>`:'');
+
+// Fib retracement levels with candles and a volume profile, from GeckoTerminal. Young coins use hour prices, older ones day prices.
+let fibM=store.get('fibm')===1?1:0;const fibs={},H1=3600,nf=(n,d=0)=>Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fdt=(t,st)=>st<86400?new Date(t*1e3).toLocaleString('en-GB',{timeZone:'Europe/Amsterdam',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):new Date(t*1e3).toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'short'});
+const capF=v=>v>=1e9?'$'+nf(v/1e9,2)+'B':v>=1e6?'$'+nf(v/1e6,2)+'M':v>=1e3?'$'+nf(v/1e3,1)+'k':'$'+nf(v);
+function mkMoves(L,fh,fl){
+  const n=L.length;if(n<14)return null;
+  const p=L[n-1][4],R=Math.min(Math.log(1.6),Math.max(Math.log(1.08),4*fh.map((h,i)=>Math.log(h/fl[i])).sort((a,b)=>a-b)[n>>1])),far=(h,l)=>Math.log(fh[h]/fl[l])>=R,mv=(a,b,dn)=>({a,b,dn,h:fh[dn?a:b],l:fl[dn?b:a]}),inn=m=>m&&p>=m.l&&p<=m.h,size=m=>m?m.h/m.l:0;
+  let up=null,lo=0,hi=0,rise=null,fall=null,R1=null,F1=null,al=0,ah=0;
+  for(let i=0;i<n;i++)for(const t of L[i][4]>=L[i][1]?'lh':'hl'){
+    if(t==='l'){if(up!==false&&far(hi,i)){up=false;lo=i}else if(up!==true&&fl[i]<fl[lo])lo=i;if(up===false)fall=mv(hi,lo,1)}
+    else{if(up!==false&&fh[i]>fh[hi])hi=i;if(up!==true&&far(i,lo)){up=true;hi=i}if(up)rise=mv(lo,hi)}
+  }
+  for(let i=1;i<n;i++){if(fl[i-1]<fl[al])al=i-1;if(fh[i-1]>fh[ah])ah=i-1;const u=mv(al,i),d=mv(ah,i,1);if(size(u)>size(R1))R1=u;if(size(d)>size(F1))F1=d}
+  const last=rise&&p>=rise.l?rise:fall||rise,big=[R1,F1].sort((a,b)=>inn(b)-inn(a)||size(b)-size(a))[0];if(!last)return null;
+  return{v:2,m:[last,big].map(({a,b,dn,h,l})=>{const s=Math.max(0,a-Math.max(6,Math.round((n-a)*.35))),g=Math.ceil((n-s)/62),k=[];for(let e=n;e>s;e-=g){const c=Math.max(s,e-g);k.unshift([L[c][1],Math.max(...fh.slice(c,e)),Math.min(...fl.slice(c,e)),L[e-1][4]].map(x=>+x.toPrecision(5)))}return{dn,h,l,tl:L[dn?b:a][0],th:L[dn?a:b][0],t0:L[s][0],g,k}})};
+}
+function mkVp(vl,from,lo,hi){
+  const l=vl?.filter(x=>x[0]>=from);if(!l?.length||!(hi>lo))return null;
+  const N=48,b=Array.from({length:N},()=>[0,0]),q=(hi-lo)/N,add=(i,v,u)=>{b[i][0]+=v;b[i][1]+=u};
+  for(const[,h,w,v,u]of l){const r=h-w;if(!(r>0)){if(w>=lo&&w<=hi)add(Math.min(N-1,Math.floor((w-lo)/q)),v,u);continue}for(let i=Math.max(0,Math.floor((w-lo)/q));i<N&&lo+i*q<h;i++){const o=Math.min(h,lo+(i+1)*q)-Math.max(w,lo+i*q);if(o>0)add(i,v*o/r,u*o/r)}}
+  const all=b.reduce((a,x)=>a+x[0],0),m=Math.max(...b.map(x=>x[0]));if(!m)return null;
+  const t=b.findIndex(x=>x[0]===m);let d=t,e=t,z=m;while(z<all*.7){const up=b[e+1]?.[0]??-1,dn=b[d-1]?.[0]??-1;if(up>=dn)z+=b[++e][0];else z+=b[--d][0]}
+  const t2=b.reduce((a,x,i)=>Math.abs(i-t)>5&&x[0]>=m*.9&&(a<0||x[0]>b[a][0])?i:a,-1);
+  return{two:t2<0?null:lo+(t2+.5)*q,b:b.map(x=>x.map(v=>v/m)),q,lo,poc:lo+(t+.5)*q,d,e,val:lo+d*q,vah:lo+(e+1)*q,buy:b.reduce((a,x)=>a+x[1],0)/all};
+}
+const mkFL=[[0,'#a3aaa5'],[.236,'#ff6b6b'],[.382,'#ffa733'],[.5,'#6fcf73'],[.618,'#2fc4a8'],[.786,'#35c9e0'],[.886,'#7fa8ff'],[1,'#a3aaa5']],mkLv=f=>{const L=mkFL.map(([r,k])=>({r,k,v:f.dn?f.l+(f.h-f.l)*r:f.h-(f.h-f.l)*r}));return f.dn?L.reverse():L};
+const mkRg=(f,p)=>{const sp=f.h-f.l,lim=(v,e)=>Math.max(f.l-e*sp,Math.min(f.h+e*sp,v));return{hi:Math.max(f.h,lim(Math.max(p,...f.k.map(x=>x[1])),p>f.h?.9:.15),lim(p,.9)),lo:Math.min(f.l,lim(Math.min(p,...f.k.map(x=>x[2])),p<f.l?.9:.15),lim(p,.9))}};
+function mkFibC(vp,d,p,W,F,cap){
+  const f=d.f.m[fibM]||d.f.m[0],L=mkLv(f),sm=W<300,K=f.k.map(x=>[...x]),z=K.at(-1),G=Math.round(Math.max(...L.map(x=>Math.max(F(x.v).length*(sm?7.1:7.8),cap?price(x.v).length*6.9:0)))+(sm?50:62)),w=W-G,T=30,sp=f.h-f.l;z[3]=p;z[1]=Math.max(z[1],p);z[2]=Math.min(z[2],p);
+  const{hi,lo}=mkRg(f,p),B=T+Math.round((hi-lo)/sp*(W>600?310:cap?290:260)),H=B+56,y=v=>T+(hi-Math.max(lo,Math.min(hi,v)))/(hi-lo)*(B-T),n=K.length,st=(w-10)/n,x=i=>4+(i+.5)*st,bw=Math.max(1.6,Math.min(9,st*.66)),dt=t=>fdt(t,d.step),at=t=>n-1-Math.floor((d.end-t)/d.step/f.g),xh=x(at(f.th)),xl=x(at(f.tl)),lab=(X,Y,t)=>{const m=t.length*3.9;return`<text x="${Math.max(m+6,Math.min(w-m,X)).toFixed(1)}" y="${Y}" text-anchor="middle" style="fill:var(--ink);font-weight:600;paint-order:stroke;stroke:var(--bg);stroke-width:4px">${t}</text>`},bars=vp?vp.b.map(([a,u],i)=>{if(a<.01)return'';const Y=y(vp.lo+(i+1)*vp.q)+.6,h=Math.max(1,y(vp.lo+i*vp.q)-y(vp.lo+(i+1)*vp.q)-1.2).toFixed(1),m=w*.32;return`<g class="vb${i>=vp.d&&i<=vp.e?' t':''}"><rect y="${Y.toFixed(1)}" width="${(u*m).toFixed(1)}" height="${h}" fill="var(--ok)"/><rect x="${(u*m).toFixed(1)}" y="${Y.toFixed(1)}" width="${((a-u)*m).toFixed(1)}" height="${h}" fill="var(--bad)"/></g>`}).join(''):'',poc=vp?`<line x2="${w}" y1="${y(vp.poc).toFixed(1)}" y2="${y(vp.poc).toFixed(1)}" stroke="#ffe14d" stroke-width="1.8" stroke-dasharray="7 4"/><text x="${Math.abs(y(vp.poc)-9-y(p))<15?w-24:w-5}" y="${(y(vp.poc)-5).toFixed(1)}" text-anchor="end" style="fill:#ffe14d;font-weight:600;paint-order:stroke;stroke:var(--bg);stroke-width:4px">POC</text>`:'',dot=(X,v)=>`<circle cx="${X.toFixed(1)}" cy="${y(v).toFixed(1)}" r="5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2"/>`;
+  return`<svg class="fbc${sm?' s':''}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Candles since ${dt(f.t0)} with the Fibonacci levels, measured from ${dt(f.dn?f.th:f.tl)} to ${dt(f.dn?f.tl:f.th)}: ${L.map(q=>q.r+' at '+F(q.v)).join(', ')}">${L.slice(1).map((q,i)=>`<rect y="${y(L[i].v).toFixed(1)}" width="${w}" height="${(y(q.v)-y(L[i].v)).toFixed(1)}" fill="${q.r%1?q.k:L[i].k}" opacity=".13"/>`).join('')}${bars}${L.map(q=>`<line x2="${w}" y1="${y(q.v).toFixed(1)}" y2="${y(q.v).toFixed(1)}" stroke="${q.k}" stroke-width="1.2" opacity=".85"/><text x="${w+7}" y="${(y(q.v)+4.5).toFixed(1)}" style="fill:${q.k};font-weight:600">${q.r}</text><text x="${W-(sm?1:8)}" y="${(y(q.v)+(cap?-1:4.5)).toFixed(1)}" text-anchor="end" style="fill:var(--ink)">${F(q.v)}</text>${cap?`<text class="p2" x="${W-(sm?1:8)}" y="${(y(q.v)+12).toFixed(1)}" text-anchor="end">${price(q.v)}</text>`:''}`).join('')}${K.map(([o,h,l,c],i)=>{const u=c>=o,k=u?'var(--ok)':'var(--bad)',t=y(Math.max(o,c));return`<line x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="${y(h).toFixed(1)}" y2="${y(l).toFixed(1)}" stroke="${k}" stroke-width="1"/><rect x="${(x(i)-bw/2).toFixed(1)}" y="${t.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1,y(Math.min(o,c))-t).toFixed(1)}" fill="${k}"/>`}).join('')}<line x1="${xl.toFixed(1)}" y1="${y(f.l).toFixed(1)}" x2="${xh.toFixed(1)}" y2="${y(f.h).toFixed(1)}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="5 5" opacity=".75"/>${poc}${dot(xh,f.h)+dot(xl,f.l)+lab(xh,(y(f.h)-12).toFixed(1),(f.dn?'Start ':'Top ')+dt(f.th))+lab(xl,(y(f.l)+20).toFixed(1),(f.dn?'Low ':'Start ')+dt(f.tl))}<line x1="${x(n-1).toFixed(1)}" x2="${w}" y1="${y(p).toFixed(1)}" y2="${y(p).toFixed(1)}" stroke="var(--c)" stroke-width="1.5"/><circle cx="${x(n-1).toFixed(1)}" cy="${y(p).toFixed(1)}" r="5.5" fill="var(--c)" stroke="var(--bg)" stroke-width="2"/><text x="6" y="${H-8}">${dt(f.t0)}</text><text x="${w}" y="${H-8}" text-anchor="end">Now</text></svg>`;
+}
+async function fibLoad(c){
+  const o=fibs[c.id]||={};if(o.busy||Date.now()-o.at<9e5||Date.now()-o.bad<6e4)return;o.busy=1;const again=()=>route()[1]?.id===c.id&&keep(draw);
+  const get1=async q=>{const r=await fetch(`https://api.geckoterminal.com/api/v2/networks/${GT[c.ch]}/pools/${encodeURIComponent(c.pool)}/ohlcv/${q}&currency=usd&token=${encodeURIComponent(c.address)}`,{signal:AbortSignal.timeout(2e4)});if(!r.ok)throw Error(r.status);return((await r.json()).data?.attributes?.ohlcv_list||[]).filter(x=>x[4]>0).sort((a,b)=>a[0]-b[0])};
+  try{
+    const age=hrs(c)??1e4,old=age>40*24,u=old?86400:age<9*24?900:H1,a=await get1(old?'day?limit=181':u===900?'minute?aggregate=15&limit=1000':'hour?limit=1000'),n0=a.length?(a.at(-1)[0]-a[0][0])/u+1:0,step=old?86400:u*[1,2,4,8,16].find(x=>n0/x<=170||x===16),m=new Map;
+    for(const[t,op,h,l,cl]of a){const k=Math.floor(t/step)*step,q=m.get(k);if(!q)m.set(k,[k,op,h,l,cl]);else{q[2]=Math.max(q[2],h);q[3]=Math.min(q[3],l);q[4]=cl}}
+    const L=[];if(m.size){const ks=[...m.keys()];for(let i=ks[0];i<=ks.at(-1);i+=step){const q=L.at(-1)?.[4];L.push(m.get(i)||[i,q,q,q,q])}}
+    const fh=L.map(x=>Math.min(x[2],1.5*Math.max(x[1],x[4]))),fl=L.map(x=>Math.max(x[3],Math.min(x[1],x[4])/1.5)),v=old?await get1('hour?aggregate=4&limit=1000').catch(()=>null):a;
+    if(!v)setTimeout(again,61e3);
+    Object.assign(o,{at:v?Date.now():Date.now()-84e4,p:L.at(-1)?.[4],step,end:L.at(-1)?.[0],n:L.length,f:mkMoves(L,fh,fl),v:(v||[]).filter(x=>x[5]>0).map(x=>[x[0],Math.min(x[2],1.5*Math.max(x[1],x[4])),Math.max(x[3],Math.min(x[1],x[4])/1.5),x[5],x[4]>x[1]?x[5]:x[4]<x[1]?0:x[5]/2])});delete o.bad;
+  }catch{o.bad=Date.now();setTimeout(again,61e3)}finally{delete o.busy;if(route()[1]?.id===c.id)keep(draw)}
+}
+function fib(c){
+  const d=fibs[c.id],p=d?.p||c.price,h='<h3>Fib retracement levels</h3>';if(!d?.at||Date.now()-d.at>9e5)setTimeout(()=>fibLoad(c));
+  if(!d?.at)return h+`<p class="sub">${d?.bad?'The prices could not be loaded. Trying again in a minute.':'Loading…'}</p>`;
+  if(!d.f)return h+`<p class="sub">${d.n<14?'Too new to measure. It needs a few hours of prices.':'No clear move found to measure.'}</p>`;
+  const f=d.f.m[fibM]||d.f.m[0],L=mkLv(f),sup=val(c)/c.price,cap=sup>0,F=cap?v=>capF(v*sup):price,W=($('#app').clientWidth||340),pc=v=>pct((v/p-1)*100),i=L.findIndex(x=>x.v<p),at=i<0?L.length:i,now=(f.dn?p-f.l:f.h-p)/(f.h-f.l),{lo,hi}=mkRg(f,p),vp=mkVp(d.v,f.t0,lo,hi),same=d.f.m[0].tl===d.f.m[1].tl&&d.f.m[0].th===d.f.m[1].th,
+   lev=q=>q?`${F(q.v)}<small>${cap?price(q.v)+', ':''}${q.r}, ${pc(q.v)}</small>`:'none<small>outside this move</small>',r=(a,b)=>`<div><dt>${a}</dt><dd>${b}</dd></div>`;
+  return h+`<p class="sub">${f.dn?'Fall':'Rise'} from ${fdt(f.dn?f.th:f.tl,d.step)} to ${fdt(f.dn?f.tl:f.th,d.step)}, ${f.dn?'−'+nf((1-f.l/f.h)*100):'+'+nf((f.h/f.l-1)*100)}%. ${p>f.h?'The price is above this move':p<f.l?'The price is below this move':'Now at '+nf(now,2)}. ${cap?(c.mc?'Market cap':'FDV')+', with the price below it.':''}</p>${same?'':`<div class="tabs" role="group" aria-label="Move to measure">${['Latest move','Big move'].map((t,i)=>`<button data-fm="${i}" aria-pressed="${i===fibM}">${t}</button>`).join('')}</div>`}${mkFibC(vp,d,p,W,F,cap)}<dl class="facts">${r('Next level up',lev(L[at-1]))}${r('Next level down',lev(L[at]))}${vp?r('Most volume (POC)',F(vp.poc)+`<small>${cap?price(vp.poc)+', ':''}${pc(vp.poc)}</small>`)+r('70% of the volume',`${F(vp.val)} to ${F(vp.vah)}<small>the price is ${p>vp.vah?'above':p<vp.val?'below':'inside'} this zone</small>`):r('Volume',d.v.length?'none in this period':'not loaded yet')}</dl><details class="fibh"${fibH?' open':''}><summary>How to read this chart</summary><p class="sub">Measured along the dashed line, from start (1) to ${f.dn?'low':'top'} (0). Bars on the left show the dollars traded at each price in the main pool; green is bought and red is sold, as an estimate. The bright bars together hold 70% of the volume, and the yellow line (POC) is the price with the most. Each price uses ${d.step<H1?'15-minute':d.step<86400?'hour':'day'} prices. These levels say nothing certain about where the price turns.</p></details>`;
+}
+let fibH=false;document.addEventListener('toggle',e=>{if(e.target.matches?.('.fibh')&&e.target.isConnected)fibH=e.target.open},true);
 const V={
 radar(){const l=all().filter(c=>c.ch===ch&&c.kind===kind&&now(c)&&fits(c)).sort(ORDER[sort]).slice(0,20),h=D.hidden?.[ch]?.[kind]||[],n=(per!==1)+!!age+!!size+!!sort+!!minv,at=D.chains[ch]?.at;
  return `<div class="${ch}">${note()}${kinds(`<button id="f" class="${n?'on':''}" aria-expanded="${filt}">Filter${n?` (${n})`:''}</button>`)}<div class="bar"><div class="tabs nets" role="group" aria-label="Chain">${CH.map(k=>`<button data-ch="${k}" aria-pressed="${k===ch}">${NM[k].split(' ')[0]}</button>`).join('')}</div></div>
@@ -232,12 +289,13 @@ coin(c){const live=now(c),on=saved.includes(c.id),s=sc(c),p=c.parts?.[per]||[nul
 ${live?'':`<p class="msg">${c.hide?`Kept out of the list: ${esc(c.hide)}. `:'This coin is not trending now. '}Some figures are from an earlier update.</p>`}
 <p class="big">${price(c.price)}<span class="${dir(c.pc[per])}">${pct(c.pc[per])}</span></p><div class="bar" style="margin:10px 0 18px">${periods()}</div>${week(c)}
 <div class="btns"><button class="btn" data-save="${esc(c.id)}" aria-pressed="${on}">${on?'Saved':'Save'}</button><a class="btn" href="https://www.geckoterminal.com/${GT[c.ch]}/pools/${encodeURIComponent(c.pool)}" target="_blank" rel="noopener">Price chart</a>${dex(c)}${c.x?`<a class="btn" href="https://x.com/${esc(c.x)}" target="_blank" rel="noopener">X</a>`:''}${c.tg?`<a class="btn" href="https://t.me/${esc(c.tg)}" target="_blank" rel="noopener">Telegram</a>`:''}<button class="btn" data-go="check-${esc(c.address)}">Check live</button><button class="btn" data-copy="${esc(c.address)}">Copy address</button></div>
+${fib(c)}
 <h3>Key figures</h3><dl class="facts">${f(c.mc?'Market cap':'Value of all tokens (FDV)',usd(val(c)),c.mc?'':'The market cap is not known')}${f('Age',ageT(c))}${f('Liquidity',usd(c.liq),lm==null?'':`${lm.toFixed(1)}% of its value${lm<5?', which is low':''}`)}${f('Volume, 24 hours',usd(c.vol[2]),`$${num(vt)} per wallet${vt>5000?', which is high':''}`)}${f(`Buyers and sellers, ${PN[per]}`,`${num(b)} and ${num(q)}`)}${f('Holders',c.holders?num(c.holders):'Unknown')}${f('Below its highest price',c.drop==null?'Not known yet':Math.max(0,c.drop)+'%')}${live&&c.since?f('In the top 20 for',D.updated-c.since<H/2?'Just in':span((D.updated-c.since)/H)):''}</dl>
 <h3>Score${live?`: ${s}, ${word(s)}`:''}</h3><ul>${part('Volume',0,vol(c)+(vt>5000?'. Halved, because few wallets make this volume':''))}${part('Holder growth',1,c.g?.[per]==null?`Not known yet. It needs about ${PN[per]} of saved counts`:`${pct(c.g[per])} in ${PN[per]}`)}${part('Theme',2,`${esc(c.th)}${p[2]==null?'':`, ${p[2]} of 100`}`)}</ul>${p.includes(null)?'<p class="sub" style="margin-top:10px">A missing part is left out, and the other parts count for more.</p>':''}
 <h3>Security</h3><ul class="chk">${checks(c).map(([k,t,w])=>`<li><span class="${k==='unk'?'':k}">${k==='ok'?'✓':k==='unk'?'?':'⚠'} ${t}</span>${w?`<small>${w}</small>`:''}</li>`).join('')}</ul><p class="sub" style="margin-top:10px">Passing every check does not make a coin safe.</p></div>`}};
 function route(){let h=location.hash.slice(1)||'radar';try{h=decodeURIComponent(h)}catch{}if(h==='check'||h.startsWith('check-')){const a=findAddr(h.slice(6));return['check',null,a?'check-'+a:'check',a]}const c=D&&h.startsWith('coin-')?D.coins[h.slice(5)]:null;return c?['coin',c,h]:['radar','themes','saved','results'].includes(h)?[h,null,h]:['radar',null,'radar']}
-function draw(){const [v,c,,a]=route(),d=!!$('details')?.open,typed=$('#addr')?.dataset.a===(a||'')&&$('#addr').value;
- app.innerHTML=D||v==='check'?V[v](c):`${note()}${err?'':kinds()+'<div class="load"></div>'.repeat(6)}`;if(d&&$('details'))$('details').open=true;if(typed&&$('#addr'))$('#addr').value=typed;
+function draw(){const [v,c,,a]=route(),d=!!$('details:not(.fibh)')?.open,typed=$('#addr')?.dataset.a===(a||'')&&$('#addr').value;
+ app.innerHTML=D||v==='check'?V[v](c):`${note()}${err?'':kinds()+'<div class="load"></div>'.repeat(6)}`;if(d&&$('details:not(.fibh)'))$('details:not(.fibh)').open=true;if(typed&&$('#addr'))$('#addr').value=typed;
  for(const b of document.querySelectorAll('nav button'))b.dataset.go===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');
  $('#foot').innerHTML=`<p>${D?'Updated '+clock(D.updated):''}<button data-load="1">Refresh</button></p><p><button data-go="results" style="padding:0">Does the score work?</button></p><p>The score shows how much attention a coin gets now, from 0 to 100. It does not predict the price. Information only, not investment advice.</p><details><summary>About the data</summary><p>Data from <a href="https://www.geckoterminal.com" target="_blank" rel="noopener">GeckoTerminal</a>, RugCheck and GoPlus, collected about once an hour. Check a coin also uses DexScreener, and reads everything live. Coins come from the trending lists, plus a fixed set of established projects on Solana, Ethereum, Base and BNB Chain. Each list shows up to 20 coins from all the coins that are followed.</p><p>Hot is a score of 60 or more, Rising 40 to 59, Calm below 40. “cap” is the market cap; “FDV” is the value of all tokens, shown when the market cap is not known. A + after the age means the coin is older than that.</p><p>Memes and projects are told apart by their labels and description, so a coin can end up in the wrong list.</p></details>`}
 let busy=0;
@@ -255,6 +313,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(d.copy){navigator.clipboard.writeText(d.copy).then(()=>{b.textContent='Copied'},()=>{b.textContent=d.copy});return}
  if(d.kind){kind=d.kind;open=null;store.set('kind',kind)}else if(d.ch){ch=d.ch;open=null;store.set('show',ch)}else if(d.per){per=+d.per;store.set('per',per)}else if(b.id==='f')filt=!filt;
  else if(d.id)open=open===d.id?null:d.id;else if(d.reset){per=1;age=size=sort=minv=0;store.set('per',per)}else if(d.save){saved=saved.includes(d.save)?saved.filter(x=>x!==d.save):[...saved,d.save];store.set('saved',saved)}
+ else if(d.fm){fibM=+d.fm;store.set('fibm',fibM)}
  else if(d.clean){saved=saved.filter(i=>D.coins[i]);store.set('saved',saved)}else return;
  keep(draw)});
 document.addEventListener('submit',e=>{if(e.target.id!=='ask')return;e.preventDefault();const a=findAddr($('#addr').value);if(!a){$('#askmsg').textContent='This is not a contract address or a DexScreener link.';return}$('#addr').blur();Q=null;if(location.hash==='#check-'+a)draw();else location.hash='check-'+a});
@@ -262,6 +321,16 @@ document.addEventListener('change',e=>{const i=e.target.id,v=+e.target.value;if(
 addEventListener('hashchange',()=>{draw();const [v,,h]=route();scrollTo(0,v==='coin'?0:h===back&&place[h]||0);if(v!=='coin')place={}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});setInterval(()=>document.hidden||load(),300000);
 draw();load();
+// A phone keeps the old page for a while. This compares the code of this page with the one online and offers a button when they differ.
+let nvAt=0;const newVersion=async()=>{
+  if($('#newV').firstChild||document.hidden||Date.now()-nvAt<3e5)return;nvAt=Date.now();
+  try{
+    const x=await fetch(location.pathname+location.search,{cache:'reload',signal:AbortSignal.timeout(2e4)});if(!x.ok)return;const t=(await x.text()).replace(/\r\n?/g,'\n'),code=[document.querySelector('head style'),[...document.scripts].at(-1)].map(e=>e.textContent);
+    if(!t.includes('id="newV"')||!t.trimEnd().endsWith('</html>')||code.every(c=>t.includes(c)))return;
+    $('#newV').innerHTML='<button type="button">New version, tap to update</button>';$('#newV').firstChild.onclick=()=>location.reload();
+  }catch{}
+};
+setTimeout(newVersion,5e3);setInterval(newVersion,9e5);document.addEventListener('visibilitychange',newVersion);
 }
 </script>
 </body>
