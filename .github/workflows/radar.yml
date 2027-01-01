@@ -57,6 +57,32 @@ jobs:
         id: end
         run: echo "at=$(date +%s)" >> "$GITHUB_OUTPUT"
 
+  # Wakes the PACK alerts (another repository) at the start and at the end of each round, because GitHub skips most of their own schedule.
+  # That needs the secret PACK_ALERTS_KEY: a key that may only start workflows there. Without it, or when it fails, the round goes on as usual.
+  wake-start:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Wake the PACK alerts
+        env:
+          GH_TOKEN: ${{ secrets.PACK_ALERTS_KEY }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "::notice::No key PACK_ALERTS_KEY, so the PACK alerts are not woken."; exit 0; fi
+          gh api -X POST repos/cryptoguy3335/pack-alerts/actions/workflows/check.yml/dispatches -f ref=main || echo "::warning::The PACK alerts could not be woken. The key may have expired."
+  wake-end:
+    needs: collect
+    if: ${{ !cancelled() && (needs.collect.result == 'failure' || needs.collect.outputs.go == 'yes') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Wake the PACK alerts
+        env:
+          GH_TOKEN: ${{ secrets.PACK_ALERTS_KEY }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "::notice::No key PACK_ALERTS_KEY, so the PACK alerts are not woken."; exit 0; fi
+          gh api -X POST repos/cryptoguy3335/pack-alerts/actions/workflows/check.yml/dispatches -f ref=main || echo "::warning::The PACK alerts could not be woken. The key may have expired."
+
   # Starts the next round. The environment "pauze" has a wait timer (Settings, Environments), which costs no computer time.
   next:
     needs: collect
