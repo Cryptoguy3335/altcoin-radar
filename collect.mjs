@@ -1,16 +1,19 @@
-// Meme Radar: collects trending meme coins and projects on Solana, Robinhood Chain and Ethereum and saves them in data.json.
+// Meme Radar: collects trending meme coins and projects on Solana, Robinhood Chain, Ethereum, Base and BNB Chain and saves them in data.json.
 // GitHub runs this every hour. Holder growth comes from the counts saved by earlier runs.
 import { readFile, writeFile } from 'node:fs/promises';
 
 const FILE = 'data.json', TRACK = 'track.json', NOW = Date.now(), MIN = 6e4, HOUR = 36e5, DAY = 864e5, BUDGET = 26 * MIN;
-const NET = { sol: 'solana', rh: 'robinhood', eth: 'eth' }, EVM = { rh: 4663, eth: 1 }, PERIODS = [1, 6, 24], KEYS = ['h1', 'h6', 'h24'];
+const NET = { sol: 'solana', rh: 'robinhood', eth: 'eth', base: 'base', bsc: 'bsc' }, EVM = { rh: 4663, eth: 1, base: 8453, bsc: 56 }, PERIODS = [1, 6, 24], KEYS = ['h1', 'h6', 'h24'];
 const GT = 'https://api.geckoterminal.com/api/v2/networks/';
 const LIMIT = { liq: 25e3, creator: 50, top: 80, wallets: 50, coins: 32 };
 
 // Left out of both lists: stablecoins, wrapped and staked coins, coins of other networks, shares.
 const SKIP = new Set(('SOL WSOL ETH WETH BTC WBTC CBBTC TBTC LBTC XBTC ZBTC USDC USDT USDG USDS USDE PYUSD USD1 USDD DAI FDUSD EURC EUROC USDY USDC.E SYRUPUSDC JLP JITOSOL MSOL BSOL JUPSOL INF STSOL BNSOL DSOL HSOL CBETH WSTETH RETH WEETH STETH ' +
   'ZEC ARB LINK UNI AAVE HYPE BNB XRP TRX METH CMETH EZETH RSETH FRXETH SFRXETH OSETH WBETH EBTC SOLVBTC PUFETH CRVUSD GHO FRAX FRXUSD SUSDE SUSDS USDTB RLUSD USD0 TUSD LUSD BOLD DOLA GUSD USDP EURCV SYRUPUSDT PAXG XAUT').split(' '));
-// Established projects on Solana and Ethereum, always read, with their exact address and theme.
+// Coins of other networks that are traded as a copy on Base and BNB Chain.
+const PEG = new Set('ADA AVAX LTC BCH DOT ATOM FIL ETC NEAR SUI TON DOGE SHIB BTCB WBNB SNBNB SLISBNB ASBNB USDBC LISUSD VAI USDF'.split(' '));
+const skipped = c => SKIP.has(c.t.toUpperCase()) || (c.ch === 'base' || c.ch === 'bsc') && PEG.has(c.t.toUpperCase());
+// Established projects, always read, with their exact address and theme. Without a network it is Solana or Ethereum.
 const KNOWN = Object.fromEntries(`JUP Finance JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN
 RAY Finance 4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R
 JTO Finance jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL
@@ -49,8 +52,18 @@ RNDR AI 0x6de037ef9ad2725eb40118bb1702ebb27e4aeb24
 LPT AI 0x58b6a8a3302369daec383334672404ee733ab239
 wTAO AI 0x77e06c9eccf2e797fd462a92b6d7642ef85b0a44
 VIRTUAL AI 0x44ff8620b8ca30902395a7bd3f2407e1a091bf73
-$PAAL AI 0x14fee680690900ba0cccfc76ad70fd1b95d10e16`.split(/\s*\n/).map(l => l.split(' ')).map(([t, th, a]) => [a, { t, th }]));
-const KNOWN_T = { sol: 'JUP RAY JTO PYTH ORCA KMNO DRIFT HNT RENDER MET PUMP'.split(' '), eth: 'LDO ENA ONDO PENDLE MORPHO ETHFI ENS EIGEN WLD FET RNDR WTAO'.split(' ') };
+$PAAL AI 0x14fee680690900ba0cccfc76ad70fd1b95d10e16
+AERO Finance 0x940181a94a35a4569e4529a3cdfb74e38fd98631 base
+VIRTUAL AI 0x0b3e328455c4059eeb9e3f84b5543f74e24e7e1b base
+MORPHO Finance 0xbaa5cc21fd487b8fcc2f632f3f4e8d37262a0842 base
+VVV AI 0xacfe6019ed1a7dc6f7b508c02d1b04ec88cc21bf base
+ZORA Infrastructure 0x1111111111166b7fe7bd91427724b487980afc69 base
+AIXBT AI 0x4f9fd6be4a90f2620860d680c0d4d5fb53d1a825 base
+CAKE Finance 0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82 bsc
+ASTER Finance 0x000ae314e2a2172a039b26378814c252734f556a bsc
+TWT Infrastructure 0x4b0f1812e5df2a09796481ff14017e6005508003 bsc
+XVS Finance 0xcf6bb5389c92bdda8a3747ddb454cb7a64626c63 bsc`.split(/\s*\n/).map(l => l.split(' ')).map(([t, th, a, ch]) => [a, { t, th, ch: ch || (a.startsWith('0x') ? 'eth' : 'sol') }]));
+const KNOWN_T = { sol: 'JUP RAY JTO PYTH ORCA KMNO DRIFT HNT RENDER MET PUMP'.split(' '), eth: 'LDO ENA ONDO PENDLE MORPHO ETHFI ENS EIGEN WLD FET RNDR WTAO'.split(' '), base: 'VIRTUAL MORPHO VVV ZORA AIXBT'.split(' '), bsc: 'CAKE ASTER TWT XVS'.split(' ') };
 const isFake = c => !!KNOWN_T[c.ch]?.includes(c.t.toUpperCase()) && !KNOWN[c.address];
 
 // Meme ("m") or project ("p"): clear meme words first, then signs of a product; without signs it is a meme.
@@ -60,7 +73,8 @@ const PRODUCT_CAT = /^(ai|artificial intelligence.*|ai agents?|ai applications?|
 const kindOf = c => KNOWN[c.address] || c.t.toUpperCase() === 'TAO' ? 'p'
   : (c.cats || []).some(x => MEME.test(x)) || MEME.test(c.name) || MEME.test(c.desc || '') || /\b(someones thing|inu)\b/i.test((c.cats || []).join(' ')) ? 'm'
   : (c.cats || []).some(x => PRODUCT_CAT.test(x)) || PRODUCT.test(c.desc || '') ? 'p' : 'm';
-const isShare = c => /robinhood token|xstock|tokenized (stock|share)|common stock|\bclass [abc]\b|\bETF\b|\b(inc|corp|plc)\.?\b/i.test(c.name);
+// On Base, Coinbase sells shares as the ticker with a small c, like NVDAc.
+const isShare = c => c.ch === 'base' && /^[A-Z]{2,6}c$/.test(c.t) || /robinhood token|xstock|tokenized (stock|share)|common stock|\bclass [abc]\b|\bETF\b|\b(inc|corp|plc)\.?\b/i.test(c.name);
 
 // Latin mixed with Greek or Cyrillic letters inside one word: a copy that imitates another coin.
 const isCopy = c => [c.t, ...c.name.split(/\s+/)].some(w => /[a-z]/i.test(w) && /[\u0370-\u03ff\u0400-\u04ff]/.test(w));
@@ -132,7 +146,7 @@ async function find(ch) {
     if (r) { add(r, true); read++; }
   }
   if (!read) return null;
-  const known = Object.keys(KNOWN).filter(a => ch === (a.startsWith('0x') ? 'eth' : 'sol'));
+  const known = Object.keys(KNOWN).filter(a => ch === KNOWN[a].ch);
   if (known.length) {
     const r = await attempt(ch + ' established projects', () => json(`${base}/tokens/multi/${known.join(',')}?include=top_pools`));
     const own = p => KNOWN[p.relationships?.base_token?.data?.id?.slice(NET[ch].length + 1)];
@@ -151,7 +165,7 @@ async function find(ch) {
     c.start = Math.min(...[was?.start, ...pools.map(p => p.created)].filter(Boolean));
     if (!Number.isFinite(c.start)) c.start = null;
     if (/^https:\/\/(assets\.geckoterminal\.com|coin-images\.coingecko\.com|assets\.coingecko\.com)\//.test(n.image_url || '')) c.img = n.image_url;
-    if (!c.t || !c.price || !KNOWN[address] && (SKIP.has(c.t.toUpperCase()) || isShare(c) || /\bwrapped\b|\bstablecoin\b/i.test(c.name) || /\bis an? ([\w-]+ ){0,4}stablecoin/i.test(c.desc || ''))) continue;
+    if (!c.t || !c.price || !KNOWN[address] && (skipped(c) || isShare(c) || /\bwrapped\b|\bstablecoin\b/i.test(c.name) || /\bis an? ([\w-]+ ){0,4}stablecoin/i.test(c.desc || ''))) continue;
     list.push(c);
   }
   return list;
@@ -219,7 +233,7 @@ async function checkSolana(c) {
   }
   if (!c.desc && r.fileMeta?.description) c.desc = text(r.fileMeta.description, 200);
 }
-// Robinhood Chain and Ethereum.
+// All networks except Solana.
 async function checkEvm(c) {
   const g = await attempt(c.t + ' GoPlus', () => json(`https://api.gopluslabs.io/api/v1/token_security/${EVM[c.ch]}?contract_addresses=${c.address}`, v => {
     if (!Object.keys(v.result || {}).length) throw Object.assign(Error(v.message || 'no result'), { status: v.code === 4029 ? 429 : 0 });
@@ -375,17 +389,17 @@ for (const ch of Object.keys(live)) for (const k of ['m', 'p']) {
     c.rose = before != null && before < HOT && c.score[1] >= HOT;
     c.line = [...(c.line || []).filter(x => NOW - x[0] * MIN < 25 * HOUR), [Math.round(NOW / MIN), c.score[1]]];
   }
-  // Places moved since the previous run, and the time in the top 10 (6-hour list). A coin that changed list starts anew.
+  // Places moved since the previous run, and the time in the top 20 (6-hour list). A coin that changed list starts anew.
   const first = !chains[ch].before, was = new Map(list.map(c => [c.id, c.in === k ? c.rank : null]));
   const moved = new Set(list.filter(c => c.in && c.in !== k));
   for (const c of list) { if (c.in !== k) c.since = c.fresh = null; c.rank = []; c.in = k; }
   PERIODS.forEach((_, i) => [...list].sort((a, b) => b.score[i] - a.score[i] || b.vol[2] - a.vol[2]).forEach((c, n) => { c.rank[i] = n + 1; }));
   for (const c of list) {
     const r = was.get(c.id);
-    c.mv = c.rank.map((n, i) => first ? 0 : !r || r[i] > 10 && n <= 10 ? null : r[i] - n);
-    if (!first && !moved.has(c) && c.rank[1] <= 10 && !(r?.[1] <= 10)) c.fresh = NOW;
-    c.since = c.rank[1] <= 10 ? c.since || NOW : null;
-    if (c.rose && c.rank[1] <= 10) alert(c, 'hot', `Score rose to ${c.score[1]}`);
+    c.mv = c.rank.map((n, i) => first ? 0 : !r || r[i] > 20 && n <= 20 ? null : r[i] - n);
+    if (!first && !moved.has(c) && c.rank[1] <= 20 && !(r?.[1] <= 20)) c.fresh = NOW;
+    c.since = c.rank[1] <= 20 ? c.since || NOW : null;
+    if (c.rose && c.rank[1] <= 20) alert(c, 'hot', `Score rose to ${c.score[1]}`);
     delete c.rose;
   }
 }for (const c of Object.values(coins)) {
