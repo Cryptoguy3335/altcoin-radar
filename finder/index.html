@@ -62,7 +62,7 @@ const hou=x=>{const l=x.ho||[],a=l[0],b=l.at(-1);if(!b)return'';const g=b[0]-a[0
 // Adres van de munt: uit de naam (keten:adres) of uit de link naar DexScreener.
 // Puts a coin under Projects, My list in the PACK app. In a browser that list is on the same site. On an iPhone every app on the home screen has
 // its own memory, so there the coins go through the clipboard: all coins chosen in the last half hour, for the paste icon in PACK.
-const toPack=async c=>{if(navigator.standalone===true){let q=[];try{q=JSON.parse(localStorage.getItem('pack-send'))||[]}catch{}q=[...q.filter(x=>Date.now()-x.at<18e5&&x.a!==c.a),{...c,at:Date.now()}].slice(-30);
+const toPack=async c=>{if(navigator.standalone===true&&top===self){let q=[];try{q=JSON.parse(localStorage.getItem('pack-send'))||[]}catch{}q=[...q.filter(x=>Date.now()-x.at<18e5&&x.a!==c.a),{...c,at:Date.now()}].slice(-30);
   try{await navigator.clipboard.writeText('PACK+ '+JSON.stringify(q.map(({at,...x})=>x)))}catch{return'Copying did not work. Try again.'}try{localStorage.setItem('pack-send',JSON.stringify(q))}catch{}
   return(q.length>1?`${q.length} coins copied`:c.s+' copied')+' ✓ Open PACK, Projects, and tap the paste icon in the search field.'}
  try{const k=x=>x.c+':'+(/^0x/i.test(x.a)?x.a.toLowerCase():x.a),l=JSON.parse(localStorage.getItem('pack.proj')||'[]');if(l.some(x=>k(x)===k(c)))return c.s+' is already in My list in PACK.';if(l.length>=30)return'My list in PACK is full (30 coins). Remove one there first.';
