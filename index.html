@@ -144,13 +144,13 @@ const fig=v=>v==null||v===''||!Number.isFinite(+v)?null:+v,flag=v=>v==='1'?1:v==
 async function get(u){for(let i=0;;i++)try{const r=await fetch(u,{signal:AbortSignal.timeout(20000)});if(!r.ok)throw Object.assign(Error('HTTP '+r.status),{status:r.status});return await r.json()}catch(e){if(i||e.status===400||e.status===404)throw e;await new Promise(r=>setTimeout(r,2500))}}
 async function solSec(a,pool){const r=await get(`https://api.rugcheck.xyz/v1/tokens/${a}/report`);if(!r.token)throw Error('no report');
  const known=r.knownAccounts||{},skip=o=>/AMM|LOCKER|CLOB/i.test(known[o]?.type||''),top=(r.topHolders||[]).filter(h=>!skip(h.owner)&&!skip(h.address)).slice(0,10),sup=fig(r.token.supply),cr=r.creator&&sup?(fig(r.creatorBalance)||0)/sup*100:null,m=(r.markets||[]).find(m=>m.pubkey===pool);
- return{mint:+!!r.token.mintAuthority,block:+!!r.token.freezeAuthority,lock:fig(m?.lp?.lpLockedPct),top:top.length?top.reduce((s,h)=>s+h.pct,0):null,creator:cr>100?null:cr,rugged:+!!r.rugged,holders:r.totalHolders>0?r.totalHolders:null,tax:fig(r.transferFee?.pct),name:r.tokenMeta?.name,t:r.tokenMeta?.symbol}}
+ return{mint:+!!r.token.mintAuthority,block:+!!r.token.freezeAuthority,lock:fig(m?.lp?.lpLockedPct),top:top.length?top.reduce((s,h)=>s+h.pct,0):null,creator:cr>100?null:cr,rugged:+!!r.rugged,holders:r.totalHolders>0?r.totalHolders:null,tax:fig(r.transferFee?.pct),name:r.tokenMeta?.name,t:r.tokenMeta?.symbol,raw:{net:sup&&r.insiderNetworks?r.insiderNetworks.map(n=>[n.size,n.currentHolding/sup*100]):null,det:r.graphInsidersDetected}}}
 async function evmSec(a,id,pools){const g=await get(`https://api.gopluslabs.io/api/v1/token_security/${id}?contract_addresses=${a}`),s=Object.values(g.result||{})[0];if(!s||!Object.keys(s).length)throw Error(g.message||'no result');
  const top=(s.holders||[]).filter(x=>!x.is_contract&&!x.is_locked&&!/^0x0*(dead)?$/i.test(x.address)&&!pools.includes(x.address.toLowerCase())).slice(0,10),lock=(s.lp_holders||[]).filter(x=>x.is_locked===1).reduce((t,x)=>t+x.percent*100,0),tax=fig(s.sell_tax),
   // Without an owner nobody can use these switches any more.
   free=/^0x0*(dead)?$/i.test(s.owner_address||'')&&s.hidden_owner!=='1'&&s.can_take_back_ownership!=='1',own=v=>free?0:flag(v);
  return{mint:flag(s.is_mintable),block:[s.is_honeypot,s.cannot_sell_all].includes('1')||tax>.3?1:flag(s.is_honeypot),pause:own(s.transfer_pausable),lock:lock||null,top:top.length?top.reduce((t,x)=>t+x.percent*100,0):null,creator:s.creator_percent?s.creator_percent*100:null,holders:fig(s.holder_count)||null,tax:tax==null?null:tax*100,
-  open:flag(s.is_open_source),hidden:flag(s.hidden_owner),taxmod:own(s.slippage_modifiable),black:own(s.is_blacklisted),name:s.token_name,t:s.token_symbol}}
+  open:flag(s.is_open_source),hidden:flag(s.hidden_owner),taxmod:own(s.slippage_modifiable),black:own(s.is_blacklisted),name:s.token_name,t:s.token_symbol,raw:s}}
 async function inspect(a){const same=x=>x?.toLowerCase()===a.toLowerCase(),DX='https://api.dexscreener.com/latest/dex/';let ps=null,down=false;
  try{const rd=async()=>((await get(DX+'tokens/'+a)).pairs||[]).filter(p=>same(p.baseToken?.address));ps=a.length===66?[]:await rd();
   // A link to a chart holds the address of the pool, not of the coin.
@@ -164,7 +164,7 @@ async function inspect(a){const same=x=>x?.toLowerCase()===a.toLowerCase(),DX='h
  if(!p&&!sec)throw Error(down?'The coin could not be looked up right now. Check your connection and try again.':'No coin found at this address. Check that you copied all of it.');
  const sum=(k,h)=>here.reduce((s,q)=>s+(q.txns?.[h]?.[k]||0),0),name=p?.baseToken.name||own?.name||sec?.name||'Unknown coin',t=p?.baseToken.symbol||own?.t||sec?.t||'?';
  return{at:Date.now(),address:a,ch:net[0],net:net[1],known:own?.id,kind:own?.kind||'m',name,t,img:own?.img||(/^https:\/\//.test(p?.info?.imageUrl||'')?p.info.imageUrl:''),price:fig(p?.priceUsd),pc:fig(p?.priceChange?.h24),mc:fig(p?.marketCap),fdv:fig(p?.fdv),liq:p?fig(p.liquidity?.usd):null,vol:p?here.reduce((s,q)=>s+(q.volume?.h24||0),0):null,
-  start:p?Math.min(...here.map(q=>q.pairCreatedAt||Infinity)):null,buys:p?sum('buys','h24'):null,sells:p?sum('sells','h24'):null,url:p&&/^https:\/\/dexscreener\.com\//.test(p.url||'')?p.url:'',sec,down:down||!p}}
+  start:p?Math.min(...here.map(q=>q.pairCreatedAt||Infinity)):null,buys:p?sum('buys','h24'):null,sells:p?sum('sells','h24'):null,url:p&&/^https:\/\/dexscreener\.com\//.test(p.url||'')?p.url:'',sec,pools,chain:p?.chainId||DS[net[0]],down:down||!p}}
 const inspected=c=>{const s=c.sec||{},l=checks(c),add=(k,t,w='')=>l.push([k,t,w]),h=Number.isFinite(c.start)&&c.start?(Date.now()-c.start)/H:null;
  const swap=(i,t,w)=>{l[i]=['bad',t,w]};
  if(s.top>80&&c.kind!=='p')swap(3,`The 10 largest wallets own ${Math.round(s.top)}%`,'They decide the price. This can include wallets of exchanges');
@@ -182,9 +182,17 @@ const inspected=c=>{const s=c.sec||{},l=checks(c),add=(k,t,w='')=>l.push([k,t,w]
  if(s.open===0)add('bad','The code of this coin is not public','Nobody can see what it really does');
  if(s.holders!=null)add(s.holders<200?'warn':'ok',`${num(s.holders)} holders`,s.holders<200?'Very few people own this coin':'');
  if(h!=null)add(h<24?'warn':'ok',`First traded ${span(h)} ago`,h<24?'Most new coins lose almost all their value within days':'');
+ if(c.cl)l.push(links(c.cl));
  const o={bad:0,warn:1,unk:2,ok:3};return l.sort((a,b)=>o[a[0]]-o[b[0]])};
 let Q=null;
-function start(a){const q=Q={a,busy:1};inspect(a).then(c=>{q.c=c},e=>{q.err=/^(This coin|No coin|The coin)/.test(e.message)?e.message:'The check did not work. Try again.'}).finally(()=>{q.busy=0;if(Q===q&&route()[0]==='check')keep(draw)})}
+// Linked wallets take longer, so they are added to the check afterwards. The code is shared with the PACK tracker, so both give the same answer.
+async function linked(q){const c=q.c;if(!c.sec?.raw)return;c.cl={busy:1};
+ try{const m=await import((host.endsWith('.github.io')?'':'https://cryptoguy3335.github.io')+'/pack-tracker/clusters.mjs'),k={c:c.chain,a:c.address},s=c.ch==='sol'?c.sec.raw:{W:await m.wallets(k,c.sec.raw,c.pools)};c.cl=await m.clusters(k,s,c.pools,Number.isFinite(c.start)?c.start:null)||{}}catch{c.cl={err:1}}
+ if(Q===q&&route()[0]==='check')keep(draw)}
+const links=v=>{if(v.busy)return['unk','Linked wallets: still looking…','This can take 10 to 20 seconds'];if(!v.l)return['unk','Linked wallets: unknown',v.how==='many'?'Too many transfers, probably through exchanges':'This could not be read'];
+ const n=v.l.reduce((t,x)=>t+x[1],0),w=v.l.reduce((t,x)=>t+x[0],0),p=Math.round(n),how=`${num(w)} wallets in ${many(v.l.length,'group')} ${v.how==='sol'?'sent this coin to each other':'got their coins from each other or from the same wallet'}. This can be one person, but it is no proof`;
+ return n>=20?[n>50?'bad':'warn',`Linked wallets own ${p}%`,how]:!v.l.length&&v.miss>v.n/3?['unk','Linked wallets: unknown','The largest wallets got their coins longer ago than can be read']:['ok',v.l.length?`Linked wallets own only ${n<1?'under 1':p}%`:'No linked wallets found among the largest','']};
+function start(a){const q=Q={a,busy:1};inspect(a).then(c=>{q.c=c;linked(q)},e=>{q.err=/^(This coin|No coin|The coin)/.test(e.message)?e.message:'The check did not work. Try again.'}).finally(()=>{q.busy=0;if(Q===q&&route()[0]==='check')keep(draw)})}
 const warns=c=>checks(c).filter(k=>k[0]==='warn'||k[0]==='bad');
 const face=c=>`<span class="face" aria-hidden="true">${esc([...c.t][0])}${c.img?`<img src="${esc(c.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</span>`;
 
