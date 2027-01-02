@@ -31,6 +31,7 @@ h1{display:flex}h1 button{font:600 19px var(--num);min-height:44px;padding:0}
 nav{display:flex;gap:18px}nav button{min-height:44px;color:var(--mute);font-weight:500;padding:0}
 nav [aria-current]{color:var(--ink);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:7px}
 h2{font:600 30px/1.2 var(--num);overflow-wrap:anywhere}
+.abt{margin:0}#cf iframe{display:block;width:100%;height:600px;border:0;color-scheme:dark}
 h3{font:600 19px var(--num);margin:34px 0 6px}
 .kind{display:flex;gap:22px;margin:16px 0 12px}
 .kind button{font:600 30px/1.2 var(--num);color:#7d8291;padding:4px 0;min-height:44px}
@@ -101,7 +102,7 @@ footer button{text-decoration:underline;text-underline-offset:3px;min-height:44p
 <body><div class="page">
 <header><h1><button data-go="radar">Altcoin Radar</button></h1><nav aria-label="Screens"><button data-go="check">Check</button><button data-go="themes">Themes</button><button data-go="saved">Saved</button></nav></header>
 <div id="newV" role="status"></div>
-<main id="app"></main>
+<main><div id="app"></div><div id="cf" hidden></div></main>
 <footer id="foot"></footer>
 </div>
 <script>
@@ -192,6 +193,14 @@ async function linked(q){const c=q.c;if(!c.sec?.raw)return;c.cl={busy:1};
 const links=v=>{if(v.busy)return['unk','Linked wallets: still looking…','This can take 10 to 20 seconds'];if(!v.l)return['unk','Linked wallets: unknown',v.how==='many'?'Too many transfers, probably through exchanges':'This could not be read'];
  const n=v.l.reduce((t,x)=>t+x[1],0),w=v.l.reduce((t,x)=>t+x[0],0),p=Math.round(n),how=`${num(w)} wallets in ${many(v.l.length,'group')} ${v.how==='sol'?'sent this coin to each other':'got their coins from each other or from the same wallet'}. This can be one person, but it is no proof`;
  return n>=20?[n>50?'bad':'warn',`Linked wallets own ${p}%`,how]:!v.l.length&&v.miss>v.n/3?['unk','Linked wallets: unknown','The largest wallets got their coins longer ago than can be read']:['ok',v.l.length?`Linked wallets own only ${n<1?'under 1':p}%`:'No linked wallets found among the largest','']};
+// The collector keeps 200 characters, so a longer text stops at its last whole sentence, or else at a whole word.
+const about=t=>t.length<195?t:t.match(/^.{60,}[.!?](?=\s)/s)?.[0]||t.replace(/\s+\S*$/,'')+'…';
+// Security on the page of a coin: the checks of the PACK tracker, so both apps say the same. It sits outside #app, because a redraw would load it again.
+let cf=null,cfK='';
+function frame(c){const k=c?c.id:'',b=$('#cf');if(k===cfK)return;cfK=k;cf=null;b.hidden=!c;b.innerHTML='';if(!c)return;
+ b.innerHTML='<h3>Security</h3><p class="sub" role="status">Loading the checks…</p>';const f=cf=document.createElement('iframe');f.title='Security checks of '+c.name;f.src=(host.endsWith('.github.io')?'':'https://cryptoguy3335.github.io')+'/pack-tracker/?sec#'+[DS[c.ch],c.address,c.t,c.name].map(encodeURIComponent).join(':');b.append(f);
+ const no=()=>{if(cf===f&&!f.dataset.ok)$('#cf p').innerHTML=`The live checks could not be loaded. From the last update:</p>`,f.remove(),b.insertAdjacentHTML('beforeend',`<ul class="chk">${checks(c).map(([k,t,w])=>`<li><span class="${k==='unk'?'':k}">${k==='ok'?'✓':k==='unk'?'?':'⚠'} ${t}</span>${w?`<small>${w}</small>`:''}</li>`).join('')}</ul>`)};setTimeout(no,25e3)}
+addEventListener('message',e=>{if(!cf||e.source!==cf.contentWindow||!(e.data?.packH>0))return;cf.style.height=Math.min(2e4,+e.data.packH)+'px';if(!cf.dataset.ok){cf.dataset.ok=1;$('#cf p')?.remove()}});
 function start(a){const q=Q={a,busy:1};inspect(a).then(c=>{q.c=c;linked(q)},e=>{q.err=/^(This coin|No coin|The coin)/.test(e.message)?e.message:'The check did not work. Try again.'}).finally(()=>{q.busy=0;if(Q===q&&route()[0]==='check')keep(draw)})}
 const warns=c=>checks(c).filter(k=>k[0]==='warn'||k[0]==='bad');
 const face=c=>`<span class="face" aria-hidden="true">${esc([...c.t][0])}${c.img?`<img src="${esc(c.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</span>`;
@@ -297,13 +306,14 @@ coin(c){const live=now(c),on=saved.includes(c.id),s=sc(c),p=c.parts?.[per]||[nul
 ${live?'':`<p class="msg">${c.hide?`Kept out of the list: ${esc(c.hide)}. `:'This coin is not trending now. '}Some figures are from an earlier update.</p>`}
 <p class="big">${price(c.price)}<span class="${dir(c.pc[per])}">${pct(c.pc[per])}</span></p><div class="bar" style="margin:10px 0 18px">${periods()}</div>${week(c)}
 <div class="btns"><button class="btn" data-save="${esc(c.id)}" aria-pressed="${on}">${on?'Saved':'Save'}</button><a class="btn" href="https://www.geckoterminal.com/${GT[c.ch]}/pools/${encodeURIComponent(c.pool)}" target="_blank" rel="noopener">Price chart</a>${dex(c)}${c.x?`<a class="btn" href="https://x.com/${esc(c.x)}" target="_blank" rel="noopener">X</a>`:''}${c.tg?`<a class="btn" href="https://t.me/${esc(c.tg)}" target="_blank" rel="noopener">Telegram</a>`:''}<button class="btn" data-go="check-${esc(c.address)}">Check live</button><button class="btn" data-copy="${esc(c.address)}">Copy address</button></div>
+<h3>About</h3><p class="abt">${c.desc?esc(about(c.desc)):'No description found for this coin.'}</p>${c.desc?'<p class="sub">Often written by the project itself.</p>':''}
 ${fib(c)}
 <h3>Key figures</h3><dl class="facts">${f(c.mc?'Market cap':'Value of all tokens (FDV)',usd(val(c)),c.mc?'':'The market cap is not known')}${f('Age',ageT(c))}${f('Liquidity',usd(c.liq),lm==null?'':`${lm.toFixed(1)}% of its value${lm<5?', which is low':''}`)}${f('Volume, 24 hours',usd(c.vol[2]),`$${num(vt)} per wallet${vt>5000?', which is high':''}`)}${f(`Buyers and sellers, ${PN[per]}`,`${num(b)} and ${num(q)}`)}${f('Holders',c.holders?num(c.holders):'Unknown')}${f('Below its highest price',c.drop==null?'Not known yet':Math.max(0,c.drop)+'%')}${live&&c.since?f('In the top 20 for',D.updated-c.since<H/2?'Just in':span((D.updated-c.since)/H)):''}</dl>
-<h3>Score${live?`: ${s}, ${word(s)}`:''}</h3><ul>${part('Volume',0,vol(c)+(vt>5000?'. Halved, because few wallets make this volume':''))}${part('Holder growth',1,c.g?.[per]==null?`Not known yet. It needs about ${PN[per]} of saved counts`:`${pct(c.g[per])} in ${PN[per]}`)}${part('Theme',2,`${esc(c.th)}${p[2]==null?'':`, ${p[2]} of 100`}`)}</ul>${p.includes(null)?'<p class="sub" style="margin-top:10px">A missing part is left out, and the other parts count for more.</p>':''}
-<h3>Security</h3><ul class="chk">${checks(c).map(([k,t,w])=>`<li><span class="${k==='unk'?'':k}">${k==='ok'?'✓':k==='unk'?'?':'⚠'} ${t}</span>${w?`<small>${w}</small>`:''}</li>`).join('')}</ul><p class="sub" style="margin-top:10px">Passing every check does not make a coin safe.</p></div>`}};
+<h3>Score${live?`: ${s}, ${word(s)}`:''}</h3><ul>${part('Volume',0,vol(c)+(vt>5000?'. Halved, because few wallets make this volume':''))}${part('Holder growth',1,c.g?.[per]==null?`Not known yet. It needs about ${PN[per]} of saved counts`:`${pct(c.g[per])} in ${PN[per]}`)}${part('Theme',2,`${esc(c.th)}${p[2]==null?'':`, ${p[2]} of 100`}`)}</ul>${p.includes(null)?'<p class="sub" style="margin-top:10px">A missing part is left out, and the other parts count for more.</p>':''}</div>`}};
 function route(){let h=location.hash.slice(1)||'radar';try{h=decodeURIComponent(h)}catch{}if(h==='check'||h.startsWith('check-')){const a=findAddr(h.slice(6));return['check',null,a?'check-'+a:'check',a]}const c=D&&h.startsWith('coin-')?D.coins[h.slice(5)]:null;return c?['coin',c,h]:['radar','themes','saved','results'].includes(h)?[h,null,h]:['radar',null,'radar']}
 function draw(){const [v,c,,a]=route(),d=!!$('details:not(.fibh)')?.open,typed=$('#addr')?.dataset.a===(a||'')&&$('#addr').value;
  app.innerHTML=D||v==='check'?V[v](c):`${note()}${err?'':kinds()+'<div class="load"></div>'.repeat(6)}`;if(d&&$('details:not(.fibh)'))$('details:not(.fibh)').open=true;if(typed&&$('#addr'))$('#addr').value=typed;
+ frame(v==='coin'?c:null);
  for(const b of document.querySelectorAll('nav button'))b.dataset.go===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');
  $('#foot').innerHTML=`<p>${D?'Updated '+clock(D.updated):''}<button data-load="1">Refresh</button></p><p><button data-go="results" style="padding:0">Does the score work?</button></p><p>The score shows how much attention a coin gets now, from 0 to 100. It does not predict the price. Information only, not investment advice.</p><details><summary>About the data</summary><p>Data from <a href="https://www.geckoterminal.com" target="_blank" rel="noopener">GeckoTerminal</a>, RugCheck and GoPlus, collected about once an hour. Check a coin also uses DexScreener, and reads everything live. Coins come from the trending lists, plus a fixed set of established projects on Solana, Ethereum, Base and BNB Chain. Each list shows up to 20 coins from all the coins that are followed.</p><p>Hot is a score of 60 or more, Rising 40 to 59, Calm below 40. “cap” is the market cap; “FDV” is the value of all tokens, shown when the market cap is not known. A + after the age means the coin is older than that.</p><p>Memes and projects are told apart by their labels and description, so a coin can end up in the wrong list.</p></details>`}
 let busy=0;
